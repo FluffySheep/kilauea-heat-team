@@ -55,10 +55,10 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
   const limitLabel = formatRating(maxCombined);
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
-        <div className="overflow-x-auto matrix-scroll">
-          <table className="w-full border-collapse text-left text-xs">
+    <div className="space-y-3 print:space-y-2">
+      <div className="rounded-xl border border-stone-200 bg-white overflow-hidden print:rounded-none print:border-stone-300">
+        <div className="overflow-x-auto matrix-scroll print-table-wrap">
+          <table className="w-full border-collapse text-left text-xs print-schedule-table">
             <thead>
               {/* Date */}
               <tr className="bg-stone-50 border-b border-stone-200">
@@ -129,7 +129,9 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                           : 'text-stone-800 font-medium'
                     }`}
                   >
-                    <div className="max-w-[108px] mx-auto truncate">{match.vsTeam || '—'}</div>
+                    <div className="max-w-[108px] print:max-w-none print:whitespace-normal mx-auto truncate">
+                      {match.vsTeam || '—'}
+                    </div>
                   </td>
                 ))}
               </tr>
@@ -185,7 +187,9 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                         : 'text-sky-950'
                     }`}
                   >
-                    <div className="max-w-[108px] mx-auto truncate">{match.location || '—'}</div>
+                    <div className="max-w-[108px] print:max-w-none print:whitespace-normal mx-auto truncate">
+                      {match.location || '—'}
+                    </div>
                   </td>
                 ))}
               </tr>
@@ -289,16 +293,18 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                         <div className="flex items-center gap-1.5">
                           {player.waiverStatus === 'signed' ? (
                             <CheckCircle2
-                              className="h-3.5 w-3.5 text-emerald-600 shrink-0"
+                              className="h-3.5 w-3.5 print:h-2.5 print:w-2.5 text-emerald-600 shrink-0"
                               aria-label="Waiver signed"
                             />
                           ) : player.waiverStatus === 'missing' ? (
                             <XCircle
-                              className="h-3.5 w-3.5 text-red-500 shrink-0"
+                              className="h-3.5 w-3.5 print:h-2.5 print:w-2.5 text-red-500 shrink-0"
                               aria-label="Waiver pending"
                             />
                           ) : null}
-                          <span className="font-medium text-stone-800 truncate">{player.name}</span>
+                          <span className="font-medium text-stone-800 truncate print:whitespace-nowrap">
+                            {player.name}
+                          </span>
                         </div>
                       </td>
                       {schedule.matches.map((match) => {
@@ -328,7 +334,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
       </div>
 
       {/* Compact Legend */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-stone-500 px-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs print:text-[9px] text-stone-500 print:text-stone-700 px-1">
         <span className="inline-flex items-center gap-1">
           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Waiver signed
         </span>

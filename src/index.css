@@ -41,3 +41,47 @@
 .sticky-col-shadow {
   box-shadow: 4px 0 10px -4px rgba(17, 24, 39, 0.12);
 }
+
+/* Clean 1-page landscape print layout */
+@page {
+  size: landscape;
+  margin: 0.35in;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .sticky-col-shadow {
+    box-shadow: none !important;
+  }
+
+  .print-table-wrap {
+    overflow: visible !important;
+  }
+
+  .print-schedule-table {
+    width: 100% !important;
+    table-layout: auto !important;
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+
+  .print-schedule-table th,
+  .print-schedule-table td {
+    position: static !important;
+    min-width: 0 !important;
+    padding: 3px 4px !important;
+    border-color: #d6d3d1 !important;
+  }
+
+  .print-schedule-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

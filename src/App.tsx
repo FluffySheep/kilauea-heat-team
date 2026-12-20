@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Grid3X3, List, Loader2, Lock, RefreshCw } from 'lucide-react';
+import { AlertCircle, Grid3X3, List, Loader2, Lock, Printer, RefreshCw } from 'lucide-react';
 import {
   ScheduleApiError,
   fetchScheduleFromSheet,
@@ -138,24 +138,30 @@ export function App() {
   }
 
   const cleanCaptainPhone = schedule.captainPhone.replace(/[^\d+]/g, '');
+  const printedDate = new Intl.DateTimeFormat('en-US', {
+    timeZone: schedule.timeZone,
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date());
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] text-stone-900">
-      <header className="bg-white border-b border-stone-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="min-h-screen bg-[#fafaf9] text-stone-900 print:min-h-0 print:bg-white">
+      <header className="bg-white border-b border-stone-200 print:border-stone-300">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 print:px-0 print:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900">
+            <h1 className="text-lg sm:text-xl print:text-base font-extrabold tracking-tight text-stone-900">
               {schedule.title}
             </h1>
             {schedule.captainName && (
-              <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
-                Captain: <span className="font-semibold text-stone-700">{schedule.captainName}</span>
+              <p className="text-xs text-stone-500 mt-0.5 tabular-nums print:text-stone-700">
+                Captain: <span className="font-semibold text-stone-700 print:text-stone-900">{schedule.captainName}</span>
                 {cleanCaptainPhone && (
                   <>
                     {' · '}
                     <a
                       href={`tel:${cleanCaptainPhone}`}
-                      className="font-semibold text-[#c84b31] hover:underline"
+                      className="font-semibold text-[#c84b31] hover:underline print:text-stone-900 print:no-underline"
                     >
                       {schedule.captainPhone}
                     </a>
@@ -165,7 +171,11 @@ export function App() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <p className="hidden print:block text-[10px] text-stone-500 tabular-nums">
+            Printed {printedDate}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
             <div className="inline-flex rounded-lg bg-stone-100 p-0.5 text-xs font-semibold">
               <button
                 type="button"
@@ -191,6 +201,16 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-700 cursor-pointer"
+              title="Print schedule (landscape)"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Print</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-700 disabled:opacity-60 cursor-pointer"
@@ -212,21 +232,25 @@ export function App() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4 print:max-w-none print:px-0 print:py-2">
         {refreshError && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800"
+            className="flex items-center gap-2 rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800 print:hidden"
           >
             <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
             <span>{refreshError}</span>
           </div>
         )}
 
-        {viewMode === 'grid' ? (
+        <div className={viewMode === 'grid' ? 'block' : 'hidden print:block'}>
           <ScheduleTable schedule={schedule} />
-        ) : (
-          <MatchList schedule={schedule} />
+        </div>
+
+        {viewMode === 'list' && (
+          <div className="print:hidden">
+            <MatchList schedule={schedule} />
+          </div>
         )}
       </main>
     </div>
