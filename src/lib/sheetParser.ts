@@ -1,0 +1,610 @@
+import type {
+  AvailabilityCell,
+  AvailabilityStatus,
+  LegendItem,
+  MatchColumn,
+  ParsedSchedule,
+  PlayerGroup,
+  PlayerRow,
+  RawSheetPayload,
+  WaiverStatus,
+} from '../types/schedule';
+
+const MONTH_MAP: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+function parseHexToRgb(hex: string): [number, number, number] | null {
+  if (!hex) return null;
+  const cleaned = hex.trim().replace(/^#/, '');
+  if (cleaned.length === 3) {
+    const r = parseInt(cleaned[0] + cleaned[0], 16);
+    const g = parseInt(cleaned[1] + cleaned[1], 16);
+    const b = parseInt(cleaned[2] + cleaned[2], 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+    return [r, g, b];
+  }
+  if (cleaned.length === 6) {
+    const r = parseInt(cleaned.slice(0, 2), 16);
+    const g = parseInt(cleaned.slice(2, 4), 16);
+    const b = parseInt(cleaned.slice(4, 6), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+    return [r, g, b];
+  }
+  return null;
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+
+  if (max === min) return [0, 0, l];
+
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+  let h = 0;
+  if (max === rn) {
+    h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+  } else if (max === gn) {
+    h = ((bn - rn) / d + 2) * 60;
+  } else {
+    h = ((rn - gn) / d + 4) * 60;
+  }
+  return [h, s, l];
+}
+
+/**
+ * Detects Google Sheets yellow highlight swatches (#ffff00, #fff2cc, #ffe599, #ffd966, etc.)
+ * while rejecting white, gray, light-blue (#b6dde8), and rose (#f2dbdb) structural fills.
+ */
+export function isYellowHighlight(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const rgb = parseHexToRgb(hex);
+  if (!rgb) return false;
+  const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+  return h >= 38 && h <= 72 && s >= 0.35 && l >= 0.42 && l <= 0.94;
+}
+
+/**
+ * Detects green highlight swatches if the captain highlights selected lineup cells in green.
+ */
+export function isGreenHighlight(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const rgb = parseHexToRgb(hex);
+  if (!rgb) return false;
+  const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+  return h >= 85 && h <= 160 && s >= 0.2 && l >= 0.35 && l <= 0.93;
+}
+
+/**
+ * Detects light-blue structural bar fill (#b6dde8 etc.) used as the bottom roster border.
+ */
+function isStructuralBlueFill(hex: string | undefined): boolean {
+  if (!hex) return false;
+  const rgb = parseHexToRgb(hex);
+  if (!rgb) return false;
+  const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+  return h >= 175 && h <= 225 && s >= 0.25 && l >= 0.65 && l <= 0.92;
+}
+
+export function parseWaiverAndName(raw: string): {
+  name: string;
+  waiverStatus: WaiverStatus;
+} {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) {
+    return { name: '', waiverStatus: 'unknown' };
+  }
+
+  let waiverStatus: WaiverStatus = 'unknown';
+  if (/^[✅✔☑✓]/u.test(trimmed)) {
+    waiverStatus = 'signed';
+  } else if (/^[❌✖✗✘]/u.test(trimmed)) {
+    waiverStatus = 'missing';
+  }
+
+  const name = trimmed
+    .replace(/^[✅✔☑✓❌✖✗✘\uFE0F\s]+/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { name, waiverStatus };
+}
+
+export function classifyAvailabilityCell(
+  rawValue: string,
+  bgHex: string
+): AvailabilityCell {
+  const trimmed = (rawValue || '').trim();
+  const normalizedHex = (bgHex || '#ffffff').toLowerCase();
+  const isScheduleChange = isYellowHighlight(normalizedHex);
+  const isLineupHighlight = isGreenHighlight(normalizedHex);
+
+  if (!trimmed) {
+    return {
+      rawValue: '',
+      status: isLineupHighlight ? 'assigned' : 'available',
+      label: isLineupHighlight ? 'Playing' : '',
+      bgHex: normalizedHex,
+      isScheduleChange,
+      isLineupHighlight,
+    };
+  }
+
+  const lower = trimmed.toLowerCase();
+  let status: AvailabilityStatus = 'assigned';
+  let label = trimmed;
+
+  if (
+    lower === 'x' ||
+    lower === 'no' ||
+    lower === 'out' ||
+    lower === 'n/a' ||
+    lower === 'unavailable' ||
+    /^x[\s\-:(]/i.test(trimmed)
+  ) {
+    status = 'unavailable';
+    label = lower === 'x' ? 'X' : trimmed;
+  } else if (
+    lower === '?' ||
+    lower === 'maybe' ||
+    lower === 'tentative' ||
+    lower === 'tbd' ||
+    lower.startsWith('?')
+  ) {
+    status = 'tentative';
+    label = trimmed;
+  } else if (lower === 'yes' || lower === 'avail' || lower === 'available' || lower === 'ok') {
+    status = 'available';
+    label = 'Available';
+  }
+
+  return {
+    rawValue: trimmed,
+    status,
+    label,
+    bgHex: normalizedHex,
+    isScheduleChange,
+    isLineupHighlight,
+  };
+}
+
+export function inferSeasonYear(title: string, fallbackYear: number): number {
+  const match = title.match(/\b(20\d{2})\b/);
+  return match ? Number(match[1]) : fallbackYear;
+}
+
+export function getTodayIsoInTimeZone(timeZone: string, now: Date = new Date()): string {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const parts = formatter.formatToParts(now);
+    const year = parts.find((p) => p.type === 'year')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    if (year && month && day) {
+      return `${year}-${month}-${day}`;
+    }
+  } catch {
+    // Fallback to UTC ISO date if timezone identifier is unrecognized
+  }
+  return now.toISOString().slice(0, 10);
+}
+
+export function parseDateLabelToParts(
+  label: string
+): { month: number; day: number; explicitYear?: number } | null {
+  const cleaned = (label || '').trim();
+  if (!cleaned) return null;
+
+  // ISO format: 2027-01-03
+  const iso = cleaned.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) {
+    return {
+      explicitYear: Number(iso[1]),
+      month: Number(iso[2]),
+      day: Number(iso[3]),
+    };
+  }
+
+  // Day-Mon(-Year): 3-Jan, 3 Jan, 3-Jan-2027, 3-Jan-27
+  const dmy = cleaned.match(/^(\d{1,2})[\s\-/]+([A-Za-z]+)(?:[\s\-/]+(\d{2,4}))?$/);
+  if (dmy) {
+    const month = MONTH_MAP[dmy[2].toLowerCase()];
+    const day = Number(dmy[1]);
+    if (month && day >= 1 && day <= 31) {
+      let explicitYear: number | undefined;
+      if (dmy[3]) {
+        const y = Number(dmy[3]);
+        explicitYear = y < 100 ? 2000 + y : y;
+      }
+      return { month, day, explicitYear };
+    }
+  }
+
+  // Mon-Day(, Year): Jan 3, Jan-3, Jan 3, 2027
+  const mdy = cleaned.match(/^([A-Za-z]+)[\s\-/]+(\d{1,2})(?:[,\s\-/]+(\d{2,4}))?$/);
+  if (mdy) {
+    const month = MONTH_MAP[mdy[1].toLowerCase()];
+    const day = Number(mdy[2]);
+    if (month && day >= 1 && day <= 31) {
+      let explicitYear: number | undefined;
+      if (mdy[3]) {
+        const y = Number(mdy[3]);
+        explicitYear = y < 100 ? 2000 + y : y;
+      }
+      return { month, day, explicitYear };
+    }
+  }
+
+  // Numeric M/D or M/D/YYYY
+  const numeric = cleaned.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+  if (numeric) {
+    const month = Number(numeric[1]);
+    const day = Number(numeric[2]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      let explicitYear: number | undefined;
+      if (numeric[3]) {
+        const y = Number(numeric[3]);
+        explicitYear = y < 100 ? 2000 + y : y;
+      }
+      return { month, day, explicitYear };
+    }
+  }
+
+  return null;
+}
+
+function formatWeekdayFromIso(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    timeZone: 'UTC',
+  }).format(utcDate);
+}
+
+function getCell(grid: string[][], row: number, col: number): string {
+  if (row < 0 || row >= grid.length) return '';
+  const r = grid[row];
+  if (!r || col < 0 || col >= r.length) return '';
+  return r[col] ?? '';
+}
+
+function isRowAllEmpty(row: string[] | undefined): boolean {
+  if (!row || row.length === 0) return true;
+  return row.every((cell) => !(cell || '').trim());
+}
+
+export function parseSchedulePayload(
+  payload: RawSheetPayload,
+  now: Date = new Date()
+): ParsedSchedule {
+  const rows = payload.rows || [];
+  const backgrounds = payload.backgrounds || [];
+  const timeZone = payload.timeZone || 'Pacific/Honolulu';
+
+  const title = getCell(rows, 0, 0).trim() || 'Team Schedule';
+  const seasonYear = inferSeasonYear(title, now.getFullYear());
+
+  let captainName = '';
+  let captainPhone = '';
+  let dateRowIdx = -1;
+  let timeRowIdx = -1;
+  let vsTeamRowIdx = -1;
+  let oppPhoneRowIdx = -1;
+  let locationRowIdx = -1;
+  let headerRowIdx = -1;
+
+  // Scan top header region (first 12 rows max) dynamically by labels
+  const maxHeaderScan = Math.min(rows.length, 12);
+  for (let r = 0; r < maxHeaderScan; r++) {
+    const colA = getCell(rows, r, 0).trim().toLowerCase();
+    const colB = getCell(rows, r, 1).trim().toLowerCase();
+    const colC = getCell(rows, r, 2).trim().toLowerCase();
+
+    if (colA === 'captain' && !captainName) {
+      captainName = getCell(rows, r, 1).trim();
+    }
+    if ((colA.includes('cell') || colA.includes('phone')) && !captainPhone) {
+      captainPhone = getCell(rows, r, 1).trim();
+    }
+    if (colC === 'date' && dateRowIdx === -1) {
+      dateRowIdx = r;
+    }
+    if (colC === 'time' && timeRowIdx === -1) {
+      timeRowIdx = r;
+    }
+    if ((colC.includes('vs') || colC.includes('opponent')) && vsTeamRowIdx === -1) {
+      vsTeamRowIdx = r;
+    }
+    if (
+      (colB.includes('opp') || colC.includes('opp')) &&
+      (colB.includes('phone') || colB.includes('cpt') || colC.includes('phone')) &&
+      oppPhoneRowIdx === -1
+    ) {
+      oppPhoneRowIdx = r;
+    }
+    if (colC === 'location' && locationRowIdx === -1) {
+      locationRowIdx = r;
+    }
+    if ((colA === 'rank' || colB.includes('waiver') || colB.includes('name')) && headerRowIdx === -1) {
+      headerRowIdx = r;
+    }
+  }
+
+  // Fallbacks matching the canonical Schedule sheet layout
+  if (dateRowIdx === -1) dateRowIdx = 1;
+  if (timeRowIdx === -1) timeRowIdx = 2;
+  if (vsTeamRowIdx === -1) vsTeamRowIdx = 3;
+  if (oppPhoneRowIdx === -1) oppPhoneRowIdx = 4;
+  if (locationRowIdx === -1) locationRowIdx = 5;
+  if (headerRowIdx === -1) headerRowIdx = locationRowIdx;
+
+  // Determine how many match columns exist starting at column index 3 (column D)
+  const matchColStart = 3;
+  const maxCols = Math.max(
+    rows[dateRowIdx]?.length || 0,
+    rows[timeRowIdx]?.length || 0,
+    rows[vsTeamRowIdx]?.length || 0,
+    rows[locationRowIdx]?.length || 0
+  );
+
+  const todayIso = getTodayIsoInTimeZone(timeZone, now);
+  const matches: MatchColumn[] = [];
+  let runningYear = seasonYear;
+  let prevMonth = 0;
+
+  for (let c = matchColStart; c < maxCols; c++) {
+    const dateLabel = getCell(rows, dateRowIdx, c).trim();
+    const time = getCell(rows, timeRowIdx, c).trim();
+    const vsTeam = getCell(rows, vsTeamRowIdx, c).trim();
+    const oppCaptainPhone = getCell(rows, oppPhoneRowIdx, c).trim();
+    const location = getCell(rows, locationRowIdx, c).trim();
+
+    // Stop or skip completely empty trailing columns
+    if (!dateLabel && !time && !vsTeam && !location && !oppCaptainPhone) {
+      continue;
+    }
+
+    const dateBg = getCell(backgrounds, dateRowIdx, c).toLowerCase() || '#ffffff';
+    const timeBg = getCell(backgrounds, timeRowIdx, c).toLowerCase() || '#ffffff';
+    const vsTeamBg = getCell(backgrounds, vsTeamRowIdx, c).toLowerCase() || '#ffffff';
+    const oppPhoneBg = getCell(backgrounds, oppPhoneRowIdx, c).toLowerCase() || '#ffffff';
+    const locationBg = getCell(backgrounds, locationRowIdx, c).toLowerCase() || '#ffffff';
+
+    const changedFields: string[] = [];
+    if (isYellowHighlight(dateBg)) changedFields.push('Date');
+    if (isYellowHighlight(timeBg)) changedFields.push('Time');
+    if (isYellowHighlight(vsTeamBg)) changedFields.push('Opponent');
+    if (isYellowHighlight(oppPhoneBg)) changedFields.push('Opp. Captain Phone');
+    if (isYellowHighlight(locationBg)) changedFields.push('Location');
+
+    let isoDate: string | null = null;
+    let weekdayLabel = '';
+    const dateParts = parseDateLabelToParts(dateLabel);
+    if (dateParts) {
+      if (prevMonth > 0 && dateParts.month < prevMonth && !dateParts.explicitYear) {
+        runningYear += 1;
+      }
+      prevMonth = dateParts.month;
+      // Prefer seasonYear from title when no explicit 4-digit year is in the display string
+      const effectiveYear = dateParts.explicitYear ?? runningYear;
+      const mm = String(dateParts.month).padStart(2, '0');
+      const dd = String(dateParts.day).padStart(2, '0');
+      isoDate = `${effectiveYear}-${mm}-${dd}`;
+      weekdayLabel = formatWeekdayFromIso(isoDate);
+    }
+
+    const isPast = isoDate !== null ? isoDate < todayIso : false;
+    const isToday = isoDate !== null ? isoDate === todayIso : false;
+    const isBye = /^(bye|off|no\s*match|holiday)$/i.test(vsTeam);
+
+    matches.push({
+      colIndex: c,
+      dateLabel: dateLabel || `Week ${matches.length + 1}`,
+      isoDate,
+      weekdayLabel,
+      time,
+      vsTeam,
+      oppCaptainPhone,
+      location,
+      hasScheduleChange: changedFields.length > 0,
+      changedFields,
+      cellBackgrounds: {
+        date: dateBg,
+        time: timeBg,
+        vsTeam: vsTeamBg,
+        oppCaptainPhone: oppPhoneBg,
+        location: locationBg,
+      },
+      isPast,
+      isToday,
+      isNext: false,
+      isBye,
+    });
+  }
+
+  // Flag the next upcoming match (non-BYE preferred, else first upcoming)
+  const upcomingNonBye = matches.find((m) => !m.isPast && !m.isBye);
+  const upcomingAny = matches.find((m) => !m.isPast);
+  const nextMatch = upcomingNonBye || upcomingAny;
+  if (nextMatch) {
+    nextMatch.isNext = true;
+  }
+
+  // Parse players & legend below headerRowIdx
+  const players: PlayerRow[] = [];
+  const legend: LegendItem[] = [];
+  let currentGroup: PlayerGroup = 'women';
+  let sawWomenPlayers = false;
+  let inLegend = false;
+
+  for (let r = headerRowIdx + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const colA = getCell(rows, r, 0).trim();
+    const colB = getCell(rows, r, 1).trim();
+    const bgA = getCell(backgrounds, r, 0).toLowerCase() || '#ffffff';
+    const bgB = getCell(backgrounds, r, 1).toLowerCase() || '#ffffff';
+
+    // Detect legend entry (e.g. "X = Not available", "Yellow = Schedule change")
+    const looksLikeLegend =
+      (!colB && colA.includes('=')) ||
+      (!colB && /^(note|legend|yellow|green|red|x\s*=)/i.test(colA));
+
+    if (looksLikeLegend) {
+      inLegend = true;
+    }
+
+    if (inLegend) {
+      const text = [colA, colB].filter(Boolean).join(' ').trim();
+      if (text) {
+        const isYellow = isYellowHighlight(bgA) || isYellowHighlight(bgB);
+        legend.push({
+          text,
+          bgHex: isYellow ? (isYellowHighlight(bgA) ? bgA : bgB) : '#ffffff',
+          isYellow,
+        });
+      }
+      continue;
+    }
+
+    // Check empty/divider rows
+    if (isRowAllEmpty(row)) {
+      // Bottom blue divider bar signals end of roster -> everything after is legend
+      if (isStructuralBlueFill(bgA) || isStructuralBlueFill(bgB)) {
+        inLegend = true;
+      } else if (sawWomenPlayers && currentGroup === 'women') {
+        currentGroup = 'men';
+      }
+      continue;
+    }
+
+    // Player row: normally has name in col B (and rank in col A)
+    if (!colB) {
+      // Fallback: if col A has non-numeric note without col B, treat as legend
+      if (colA && !/^\d+(\.\d+)?$/.test(colA)) {
+        inLegend = true;
+        legend.push({
+          text: colA,
+          bgHex: bgA,
+          isYellow: isYellowHighlight(bgA),
+        });
+      }
+      continue;
+    }
+
+    const { name, waiverStatus } = parseWaiverAndName(colB);
+    if (!name) continue;
+
+    if (currentGroup === 'women') {
+      sawWomenPlayers = true;
+    }
+
+    const cells: Record<number, AvailabilityCell> = {};
+    for (const match of matches) {
+      const rawCell = getCell(rows, r, match.colIndex);
+      const cellBg = getCell(backgrounds, r, match.colIndex);
+      cells[match.colIndex] = classifyAvailabilityCell(rawCell, cellBg);
+    }
+
+    players.push({
+      id: `player-${r}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      rowIndex: r,
+      group: currentGroup,
+      rank: colA,
+      name,
+      rawName: colB,
+      waiverStatus,
+      cells,
+    });
+  }
+
+  return {
+    title,
+    seasonYear,
+    captainName,
+    captainPhone,
+    matches,
+    players,
+    legend,
+    updatedAt: payload.updatedAt,
+    timeZone,
+    sheetName: payload.sheetName || 'Schedule',
+  };
+}
+
+export function getMatchAvailabilitySummary(
+  players: PlayerRow[],
+  colIndex: number
+): {
+  womenAvailable: number;
+  womenTotal: number;
+  menAvailable: number;
+  menTotal: number;
+  totalUnavailable: number;
+  assignedCount: number;
+} {
+  let womenAvailable = 0;
+  let womenTotal = 0;
+  let menAvailable = 0;
+  let menTotal = 0;
+  let totalUnavailable = 0;
+  let assignedCount = 0;
+
+  for (const player of players) {
+    const cell = player.cells[colIndex];
+    const isAvail = !cell || cell.status === 'available' || cell.status === 'assigned';
+    if (cell?.status === 'unavailable') totalUnavailable += 1;
+    if (cell?.status === 'assigned') assignedCount += 1;
+
+    if (player.group === 'women') {
+      womenTotal += 1;
+      if (isAvail) womenAvailable += 1;
+    } else if (player.group === 'men') {
+      menTotal += 1;
+      if (isAvail) menAvailable += 1;
+    }
+  }
+
+  return {
+    womenAvailable,
+    womenTotal,
+    menAvailable,
+    menTotal,
+    totalUnavailable,
+    assignedCount,
+  };
+}
