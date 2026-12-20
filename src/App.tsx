@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Grid3X3, List, Loader2, Lock, RefreshCw } from 'lucide-react';
 import {
   ScheduleApiError,
   fetchScheduleFromSheet,
@@ -7,24 +7,19 @@ import {
   getTeamBrandName,
 } from './lib/api';
 import { parseSchedulePayload } from './lib/sheetParser';
-import type { MatchColumn, ParsedSchedule } from './types/schedule';
+import type { ParsedSchedule } from './types/schedule';
 import { PasscodeGate } from './components/PasscodeGate';
-import { HeaderBar } from './components/HeaderBar';
-import { NextMatchBanner } from './components/NextMatchBanner';
-import { PlayerFilterBar, type ViewMode } from './components/PlayerFilterBar';
-import { MatchCardsView } from './components/MatchCardsView';
-import { ScheduleMatrixView } from './components/ScheduleMatrixView';
-import { RosterView } from './components/RosterView';
-import { MatchDetailModal } from './components/MatchDetailModal';
+import { ScheduleTable } from './components/ScheduleTable';
+import { MatchList } from './components/MatchList';
 
 const STORAGE_PASSCODE_KEY = 'kh_team_passcode';
-const STORAGE_PLAYER_KEY = 'kh_selected_player_name';
+type ViewMode = 'grid' | 'list';
 
-function getDefaultViewMode(): ViewMode {
+function getDefaultView(): ViewMode {
   if (typeof window !== 'undefined' && window.innerWidth < 768) {
-    return 'cards';
+    return 'list';
   }
-  return 'matrix';
+  return 'grid';
 }
 
 export function App() {
@@ -40,31 +35,13 @@ export function App() {
   });
 
   const [schedule, setSchedule] = useState<ParsedSchedule | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    return isConfigured && Boolean(activePasscode);
-  });
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => isConfigured && Boolean(activePasscode)
+  );
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-
-  const [viewMode, setViewMode] = useState<ViewMode>(getDefaultViewMode);
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
-  const [activeModalMatch, setActiveModalMatch] = useState<MatchColumn | null>(null);
-
-  const restorePlayerSelection = useCallback((parsed: ParsedSchedule) => {
-    try {
-      const savedName = localStorage.getItem(STORAGE_PLAYER_KEY);
-      if (!savedName) return;
-      const match = parsed.players.find(
-        (p) => p.name.toLowerCase() === savedName.toLowerCase()
-      );
-      if (match) {
-        setSelectedPlayerId(match.id);
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-  }, []);
+  const [viewMode, setViewMode] = useState<ViewMode>(getDefaultView);
 
   const loadWithPasscode = useCallback(
     async (code: string, remember: boolean, isRefreshAction = false) => {
@@ -78,12 +55,10 @@ export function App() {
 
       try {
         const raw = await fetchScheduleFromSheet(code);
-        const parsed = parseSchedulePayload(raw);
-        setSchedule(parsed);
+        setSchedule(parseSchedulePayload(raw));
         setActivePasscode(code.trim());
         setErrorMessage(null);
         setRefreshError(null);
-        restorePlayerSelection(parsed);
 
         try {
           if (remember) {
@@ -92,12 +67,10 @@ export function App() {
             localStorage.removeItem(STORAGE_PASSCODE_KEY);
           }
         } catch {
-          // Ignore storage access errors
+          // Ignore storage errors
         }
       } catch (err) {
-        const msg =
-          err instanceof Error ? err.message : 'Unable to load the team schedule.';
-
+        const msg = err instanceof Error ? err.message : 'Unable to load the team schedule.';
         if (err instanceof ScheduleApiError && err.code === 'INVALID_PASSCODE') {
           try {
             localStorage.removeItem(STORAGE_PASSCODE_KEY);
@@ -117,34 +90,18 @@ export function App() {
         setIsRefreshing(false);
       }
     },
-    [restorePlayerSelection]
+    []
   );
 
-  // Auto-unlock on page load if a remembered passcode exists
   useEffect(() => {
     if (!isConfigured || !activePasscode || schedule) return;
     void loadWithPasscode(activePasscode, true, false);
   }, [isConfigured, activePasscode, schedule, loadWithPasscode]);
 
-  const handleSelectPlayer = (playerId: string) => {
-    setSelectedPlayerId(playerId);
-    try {
-      const player = schedule?.players.find((p) => p.id === playerId);
-      if (player) {
-        localStorage.setItem(STORAGE_PLAYER_KEY, player.name);
-      } else {
-        localStorage.removeItem(STORAGE_PLAYER_KEY);
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
   const handleRefresh = () => {
-    if (activePasscode) {
-      const remember = Boolean(localStorage.getItem(STORAGE_PASSCODE_KEY));
-      void loadWithPasscode(activePasscode, remember, true);
-    }
+    if (!activePasscode) return;
+    const remember = Boolean(localStorage.getItem(STORAGE_PASSCODE_KEY));
+    void loadWithPasscode(activePasscode, remember, true);
   };
 
   const handleLock = () => {
@@ -157,24 +114,13 @@ export function App() {
     setSchedule(null);
     setErrorMessage(null);
     setRefreshError(null);
-    setActiveModalMatch(null);
   };
-
-  const nextMatch = useMemo(() => {
-    if (!schedule) return null;
-    return schedule.matches.find((m) => m.isNext) || null;
-  }, [schedule]);
-
-  const highlightedPlayer = useMemo(() => {
-    if (!schedule || !selectedPlayerId) return null;
-    return schedule.players.find((p) => p.id === selectedPlayerId) || null;
-  }, [schedule, selectedPlayerId]);
 
   if (!schedule && isLoading && activePasscode) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#fafaf9] text-stone-600 px-4">
-        <Loader2 className="h-7 w-7 animate-spin text-[#d94e34]" />
-        <p className="text-sm font-semibold">Loading live team schedule…</p>
+      <div className="min-h-screen flex items-center justify-center gap-2 bg-[#fafaf9] text-stone-600 text-sm">
+        <Loader2 className="h-5 w-5 animate-spin text-[#d94e34]" />
+        <span>Loading schedule…</span>
       </div>
     );
   }
@@ -191,72 +137,98 @@ export function App() {
     );
   }
 
+  const cleanCaptainPhone = schedule.captainPhone.replace(/[^\d+]/g, '');
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#fafaf9]">
-      <HeaderBar
-        schedule={schedule}
-        isRefreshing={isRefreshing}
-        onRefresh={handleRefresh}
-        onLock={handleLock}
-      />
+    <div className="min-h-screen bg-[#fafaf9] text-stone-900">
+      <header className="bg-white border-b border-stone-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900">
+              {schedule.title}
+            </h1>
+            {schedule.captainName && (
+              <p className="text-xs text-stone-500 mt-0.5 tabular-nums">
+                Captain: <span className="font-semibold text-stone-700">{schedule.captainName}</span>
+                {cleanCaptainPhone && (
+                  <>
+                    {' · '}
+                    <a
+                      href={`tel:${cleanCaptainPhone}`}
+                      className="font-semibold text-[#c84b31] hover:underline"
+                    >
+                      {schedule.captainPhone}
+                    </a>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
 
-      <PlayerFilterBar
-        viewMode={viewMode}
-        onChangeView={setViewMode}
-        players={schedule.players}
-        selectedPlayerId={selectedPlayerId}
-        onSelectPlayer={handleSelectPlayer}
-      />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg bg-stone-100 p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 transition cursor-pointer ${
+                  viewMode === 'grid' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                }`}
+              >
+                <Grid3X3 className="h-3.5 w-3.5" />
+                <span>Grid</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 transition cursor-pointer ${
+                  viewMode === 'list' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                <span>List</span>
+              </button>
+            </div>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-700 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLock}
+              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-500 cursor-pointer"
+              title="Lock"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Lock</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4">
         {refreshError && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-800"
+            className="flex items-center gap-2 rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800"
           >
             <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
             <span>{refreshError}</span>
           </div>
         )}
 
-        {nextMatch && (
-          <NextMatchBanner
-            schedule={schedule}
-            match={nextMatch}
-            highlightedPlayer={highlightedPlayer}
-          />
-        )}
-
-        {viewMode === 'cards' && (
-          <MatchCardsView schedule={schedule} highlightedPlayerId={selectedPlayerId} />
-        )}
-
-        {viewMode === 'matrix' && (
-          <ScheduleMatrixView
-            schedule={schedule}
-            highlightedPlayerId={selectedPlayerId}
-            onSelectMatch={(match) => setActiveModalMatch(match)}
-          />
-        )}
-
-        {viewMode === 'roster' && (
-          <RosterView
-            schedule={schedule}
-            highlightedPlayerId={selectedPlayerId}
-            onHighlightPlayer={handleSelectPlayer}
-          />
+        {viewMode === 'grid' ? (
+          <ScheduleTable schedule={schedule} />
+        ) : (
+          <MatchList schedule={schedule} />
         )}
       </main>
-
-      <footer className="border-t border-stone-200/80 bg-white py-4 px-4 text-center text-xs text-stone-400">
-        Read-only schedule portal • Live data synced from the team Schedule sheet • No Google account required
-      </footer>
-
-      <MatchDetailModal
-        schedule={schedule}
-        match={activeModalMatch}
-        onClose={() => setActiveModalMatch(null)}
-      />
     </div>
   );
 }

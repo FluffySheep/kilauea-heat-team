@@ -1,0 +1,276 @@
+import { useState } from 'react';
+import { ChevronDown, ChevronUp, CheckCircle2, XCircle } from 'lucide-react';
+import type { ParsedSchedule, PlayerRow } from '../types/schedule';
+import { getMatchAvailabilitySummary } from '../lib/sheetParser';
+import {
+  analyzeMatchPairings,
+  formatRating,
+  inferMaxCombinedRating,
+} from '../lib/mixedDoubles';
+
+interface MatchListProps {
+  schedule: ParsedSchedule;
+}
+
+export function MatchList({ schedule }: MatchListProps) {
+  const defaultExpanded =
+    schedule.matches.find((m) => m.isNext)?.colIndex ?? schedule.matches[0]?.colIndex ?? -1;
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({ [defaultExpanded]: true });
+
+  const women = schedule.players.filter((p) => p.group === 'women');
+  const men = schedule.players.filter((p) => p.group === 'men');
+  const maxCombined = inferMaxCombinedRating(schedule.title);
+  const limitLabel = formatRating(maxCombined);
+
+  const toggle = (colIndex: number) =>
+    setExpanded((prev) => ({ ...prev, [colIndex]: !prev[colIndex] }));
+
+  return (
+    <div className="space-y-3">
+      {schedule.matches.map((match) => {
+        const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
+        const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
+        const isOpen = Boolean(expanded[match.colIndex]);
+        const hasLineIssue = analysis.hasAssignedLineup
+          ? analysis.assignedHasErrors
+          : !analysis.canFieldFullMatch;
+
+        return (
+          <article
+            key={match.colIndex}
+            className={`rounded-xl border bg-white overflow-hidden ${
+              match.hasScheduleChange
+                ? 'border-amber-300'
+                : match.isNext
+                  ? 'border-[#d94e34]/50'
+                  : 'border-stone-200'
+            }`}
+          >
+            <div className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`font-bold text-sm tabular-nums ${
+                        match.changedFields.includes('Date')
+                          ? 'bg-[#fef08a] px-1.5 py-0.5 rounded'
+                          : 'text-stone-900'
+                      }`}
+                    >
+                      {match.weekdayLabel ? `${match.weekdayLabel}, ${match.dateLabel}` : match.dateLabel}
+                    </span>
+                    {match.isNext && (
+                      <span className="rounded bg-[#d94e34] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                        Next
+                      </span>
+                    )}
+                    {match.hasScheduleChange && (
+                      <span className="rounded bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+                        Schedule Change
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-sm font-semibold text-stone-800">
+                    {match.isBye ? (
+                      <span className="text-stone-400">BYE</span>
+                    ) : match.vsTeam ? (
+                      <span
+                        className={
+                          match.changedFields.includes('Opponent')
+                            ? 'bg-[#fef08a] px-1 rounded'
+                            : ''
+                        }
+                      >
+                        vs {match.vsTeam}
+                      </span>
+                    ) : (
+                      <span className="text-stone-400 font-normal">Opponent TBD</span>
+                    )}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => toggle(match.colIndex)}
+                  aria-expanded={isOpen}
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50 shrink-0 cursor-pointer"
+                >
+                  <span>Roster</span>
+                  {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+
+              {!match.isBye && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 tabular-nums">
+                  <span
+                    className={
+                      match.changedFields.includes('Time')
+                        ? 'bg-[#fef08a] text-amber-950 font-semibold px-1.5 py-0.5 rounded'
+                        : ''
+                    }
+                  >
+                    {match.time || 'Time TBD'}
+                  </span>
+                  <span className="text-stone-300">·</span>
+                  <span
+                    className={
+                      match.changedFields.includes('Location')
+                        ? 'bg-[#fef08a] text-amber-950 font-semibold px-1.5 py-0.5 rounded'
+                        : ''
+                    }
+                  >
+                    {match.location || 'Location TBD'}
+                  </span>
+                  {match.oppCaptainPhone && (
+                    <>
+                      <span className="text-stone-300">·</span>
+                      <a
+                        href={`tel:${match.oppCaptainPhone.replace(/[^\d+]/g, '')}`}
+                        className="text-stone-700 hover:text-[#c84b31] hover:underline"
+                      >
+                        Opp. Cpt: {match.oppCaptainPhone}
+                      </a>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Compact availability + 3-line <= 7.0 status */}
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs tabular-nums">
+                <span className="rounded bg-rose-50 text-rose-800 px-2 py-0.5 font-semibold">
+                  W {summary.womenAvailable}/{summary.womenTotal}
+                </span>
+                <span className="rounded bg-sky-50 text-sky-800 px-2 py-0.5 font-semibold">
+                  M {summary.menAvailable}/{summary.menTotal}
+                </span>
+                {!match.isBye && (
+                  <span
+                    className={`rounded px-2 py-0.5 font-semibold ${
+                      hasLineIssue
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {analysis.hasAssignedLineup
+                      ? analysis.assignedHasErrors
+                        ? 'Lineup > ' + limitLabel + ' / incomplete'
+                        : `${analysis.assignedValidCount}/${analysis.requiredLines} lines set`
+                      : `${Math.min(analysis.maxLegalLines, analysis.requiredLines)}/${analysis.requiredLines} lines ≤ ${limitLabel}`}
+                  </span>
+                )}
+              </div>
+
+              {isOpen && (
+                <div className="mt-3 pt-3 border-t border-stone-100 space-y-3">
+                  {analysis.hasAssignedLineup && (
+                    <div className="space-y-1 text-xs">
+                      <p className="font-bold text-stone-500 uppercase tracking-wide text-[11px]">
+                        Assigned Courts (≤ {limitLabel})
+                      </p>
+                      {analysis.assignedLines.map((line) => (
+                        <div
+                          key={line.lineKey}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 ${
+                            line.isValid ? 'bg-stone-50' : 'bg-red-50 text-red-800'
+                          }`}
+                        >
+                          <span>
+                            <strong>{line.lineLabel}:</strong>{' '}
+                            {line.women[0]?.name ?? 'Missing W'} ({line.women[0]?.rank ?? '—'}) +{' '}
+                            {line.men[0]?.name ?? 'Missing M'} ({line.men[0]?.rank ?? '—'})
+                          </span>
+                          <span className="font-bold tabular-nums">
+                            {line.issue ?? (line.combinedRating !== null ? formatRating(line.combinedRating) : '')}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {!analysis.hasAssignedLineup && analysis.shortfallReason && !match.isBye && (
+                    <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      {analysis.shortfallReason}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <CompactRosterGroup title="Women" players={women} colIndex={match.colIndex} />
+                    <CompactRosterGroup title="Men" players={men} colIndex={match.colIndex} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
+
+      {/* Compact Legend */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-stone-500 px-1">
+        <span className="inline-flex items-center gap-1">
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Waiver signed
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <XCircle className="h-3.5 w-3.5 text-red-500" /> Waiver pending
+        </span>
+        {schedule.legend.map((item, idx) => (
+          <span key={idx} className="inline-flex items-center gap-1.5">
+            {item.isYellow && (
+              <span className="inline-block h-3 w-3 rounded-xs bg-[#fef08a] border border-amber-400" />
+            )}
+            <span>{item.text}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CompactRosterGroup({
+  title,
+  players,
+  colIndex,
+}: {
+  title: string;
+  players: PlayerRow[];
+  colIndex: number;
+}) {
+  return (
+    <div className="rounded-lg border border-stone-200/80 overflow-hidden">
+      <div className="bg-stone-50 px-2.5 py-1 font-bold text-stone-600 border-b border-stone-200/70">
+        {title}
+      </div>
+      <ul className="divide-y divide-stone-100">
+        {players.map((p) => {
+          const cell = p.cells[colIndex];
+          return (
+            <li key={p.id} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-stone-400 font-semibold tabular-nums w-6">{p.rank}</span>
+                {p.waiverStatus === 'signed' ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                ) : p.waiverStatus === 'missing' ? (
+                  <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" />
+                ) : null}
+                <span className="truncate text-stone-800">{p.name}</span>
+              </div>
+              <span
+                className={`font-semibold shrink-0 ${
+                  cell?.status === 'unavailable'
+                    ? 'text-red-600'
+                    : cell?.status === 'assigned'
+                      ? 'text-emerald-700'
+                      : cell?.status === 'tentative'
+                        ? 'text-amber-700'
+                        : 'text-stone-400 font-normal'
+                }`}
+              >
+                {cell?.label || 'Avail'}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

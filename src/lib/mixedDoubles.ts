@@ -4,11 +4,6 @@ export const DEFAULT_MAX_COMBINED_NTRP = 7.0;
 export const REQUIRED_MIXED_LINES = 3;
 const EPSILON = 1e-9;
 
-export interface RatedPlayer {
-  player: PlayerRow;
-  rating: number;
-}
-
 export interface MixedPair {
   woman: PlayerRow;
   man: PlayerRow;
@@ -44,24 +39,6 @@ export interface MatchPairingAnalysis {
   shortfallReason: string | null;
 }
 
-export interface RatingCount {
-  rating: number;
-  label: string;
-  count: number;
-}
-
-export interface TeamRatingBreakdown {
-  maxCombined: number;
-  womenByRating: RatingCount[];
-  menByRating: RatingCount[];
-  compatibleCombos: {
-    womanRating: number;
-    manRating: number;
-    combined: number;
-  }[];
-  keyConstraints: string[];
-}
-
 export function inferMaxCombinedRating(title: string): number {
   const match = (title || '').match(/\b([5-9]\.[05]|10\.0)\b/);
   if (match) {
@@ -86,20 +63,18 @@ export function formatRating(rating: number): string {
 }
 
 /**
- * Exact optimal bipartite matching for 1D sum-threshold pairs (woman + man <= maxCombined).
- * Sorting women descending and pairing each with the highest-rated compatible unmatched man
- * maximizes both the number of legal pairs and the combined strength up to maxCombined.
+ * Finds the maximum number of simultaneous legal mixed pairs (1W + 1M, sum <= maxCombined).
  */
 export function findOptimalMixedPairings(
   women: PlayerRow[],
   men: PlayerRow[],
   maxCombined: number = DEFAULT_MAX_COMBINED_NTRP
 ): MixedPair[] {
-  const ratedWomen: RatedPlayer[] = women
+  const ratedWomen = women
     .map((player) => ({ player, rating: parseNtrpRating(player.rank) ?? maxCombined }))
     .sort((a, b) => b.rating - a.rating || a.player.name.localeCompare(b.player.name));
 
-  const ratedMen: RatedPlayer[] = men
+  const ratedMen = men
     .map((player) => ({ player, rating: parseNtrpRating(player.rank) ?? maxCombined }))
     .sort((a, b) => b.rating - a.rating || a.player.name.localeCompare(b.player.name));
 
@@ -111,7 +86,6 @@ export function findOptimalMixedPairings(
     for (let i = 0; i < ratedMen.length; i++) {
       if (usedMen.has(i)) continue;
       if (w.rating + ratedMen[i].rating <= maxCombined + EPSILON) {
-        // ratedMen is sorted descending, so first compatible man is highest-rated valid partner
         bestManIdx = i;
         break;
       }
@@ -142,17 +116,11 @@ function normalizeLineLabel(raw: string): { key: string; label: string; sortOrde
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;
 
-  // Match "1", "Line 1", "Court 1", "C1", "D1", "L1", "#1", "Mix 1"
   const numbered = trimmed.match(/^(?:line|court|match|mix|mixed|c|d|l|#)?\s*([1-9])$/i);
   if (numbered) {
     const num = Number(numbered[1]);
-    return {
-      key: `line-${num}`,
-      label: `Line ${num}`,
-      sortOrder: num,
-    };
+    return { key: `line-${num}`, label: `Line ${num}`, sortOrder: num };
   }
-
   return null;
 }
 
@@ -214,7 +182,7 @@ export function analyzeAssignedLineups(
       } else if (bucket.men.length === 1 && bucket.women.length === 0) {
         issue = 'Needs a female partner';
       } else {
-        issue = `Must pair 1 woman + 1 man (currently ${bucket.women.length}W / ${bucket.men.length}M)`;
+        issue = `Must pair 1 woman + 1 man (${bucket.women.length}W / ${bucket.men.length}M)`;
       }
 
       return {
@@ -262,7 +230,7 @@ export function analyzeMatchPairings(
     } else if (availableMen.length < requiredLines) {
       shortfallReason = `Only ${availableMen.length} men available (need ${requiredLines})`;
     } else {
-      shortfallReason = `Rating limit (≤ ${formatRating(maxCombined)}): only ${maxLegalLines} of ${requiredLines} legal mixed pairs can be formed`;
+      shortfallReason = `Only ${maxLegalLines} of ${requiredLines} legal ≤ ${formatRating(maxCombined)} pairs available`;
     }
   }
 
@@ -284,74 +252,5 @@ export function analyzeMatchPairings(
     maxLegalLines,
     canFieldFullMatch,
     shortfallReason,
-  };
-}
-
-function countByRating(players: PlayerRow[]): RatingCount[] {
-  const counts = new Map<number, number>();
-  for (const p of players) {
-    const rating = parseNtrpRating(p.rank);
-    if (rating === null) continue;
-    counts.set(rating, (counts.get(rating) || 0) + 1);
-  }
-  return Array.from(counts.entries())
-    .sort((a, b) => b[0] - a[0])
-    .map(([rating, count]) => ({
-      rating,
-      label: formatRating(rating),
-      count,
-    }));
-}
-
-export function getTeamRatingBreakdown(
-  players: PlayerRow[],
-  maxCombined: number = DEFAULT_MAX_COMBINED_NTRP
-): TeamRatingBreakdown {
-  const womenByRating = countByRating(players.filter((p) => p.group === 'women'));
-  const menByRating = countByRating(players.filter((p) => p.group === 'men'));
-
-  const compatibleCombos: { womanRating: number; manRating: number; combined: number }[] = [];
-  for (const w of womenByRating) {
-    for (const m of menByRating) {
-      const combined = Number((w.rating + m.rating).toFixed(1));
-      if (combined <= maxCombined + EPSILON) {
-        compatibleCombos.push({
-          womanRating: w.rating,
-          manRating: m.rating,
-          combined,
-        });
-      }
-    }
-  }
-  compatibleCombos.sort(
-    (a, b) => b.combined - a.combined || b.manRating - a.manRating || b.womanRating - a.womanRating
-  );
-
-  const keyConstraints: string[] = [];
-  for (const m of menByRating) {
-    const allowedWomen = womenByRating.filter((w) => w.rating + m.rating <= maxCombined + EPSILON);
-    if (allowedWomen.length > 0 && allowedWomen.length < womenByRating.length) {
-      const maxAllowed = Math.max(...allowedWomen.map((w) => w.rating));
-      keyConstraints.push(
-        `${m.label} Men (${m.count}) must pair with ≤ ${formatRating(maxAllowed)} Women`
-      );
-    }
-  }
-  for (const w of womenByRating) {
-    const allowedMen = menByRating.filter((m) => w.rating + m.rating <= maxCombined + EPSILON);
-    if (allowedMen.length > 0 && allowedMen.length < menByRating.length) {
-      const maxAllowed = Math.max(...allowedMen.map((m) => m.rating));
-      keyConstraints.push(
-        `${w.label} Women (${w.count}) must pair with ≤ ${formatRating(maxAllowed)} Men`
-      );
-    }
-  }
-
-  return {
-    maxCombined,
-    womenByRating,
-    menByRating,
-    compatibleCombos,
-    keyConstraints,
   };
 }

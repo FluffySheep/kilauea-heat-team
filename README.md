@@ -1,32 +1,19 @@
-# Kilauea Heat — Team Schedule Showcase
+# Kilauea Heat — Team Schedule
 
-A clean, mobile-friendly, read-only web app that showcases the **`Schedule` tab** of our team Google Sheet so teammates can check match times, locations, availability, waivers, and schedule changes **without needing a Gmail / Google account**.
+Simple, read-only web viewer for the **`Schedule` tab** of our team Google Sheet so teammates can check match times, locations, availability, waivers, and yellow schedule changes without needing a Google account.
 
-## How It Works
+## Features
+- **Schedule Grid & Mobile List:** Shows weekly Date, Time, Vs Team, Opp. Captain Phone, Location, Women/Men roster with NTRP ranks & waivers (`✅`/`❌`), yellow schedule-change highlights, and a 3-line ≤ 7.0 mixed doubles check.
+- **Private Sheet + Server-Side Passcode:** `apps-script/Code.gs` reads only the `Schedule` tab (`gid=1781350520`) after verifying `TEAM_PASSCODE` in Google Apps Script `ScriptProperties`. No real roster data or passcode is stored in this repository.
 
-- **Strictly `Schedule` tab only:** A lightweight Google Apps Script Web App (`apps-script/Code.gs`) reads *only* the `Schedule` tab (`gid=1781350520`) and never exposes other tabs.
-- **Server-side passcode gate:** The shared team passcode is stored privately in Google Apps Script `ScriptProperties` — never in this repository or the built HTML/JS.
-- **Preserves yellow schedule changes:** Reads both formatted values and cell background colors so yellow schedule-change highlights appear automatically.
-- **3-Line 7.0 Mixed Doubles Rules:** Validates assigned court lineups (1 Woman + 1 Man, combined NTRP ≤ 7.0) and automatically flags weeks where player availability causes a ≤ 7.0 rating crunch.
-- **Zero private data in Git:** No real roster names, phone numbers, or passcodes are stored in the repository; everything loads live from Apps Script after entering the team passcode.
-
-## Setup
-
-1. Follow [`apps-script/README.md`](./apps-script/README.md) to paste `apps-script/Code.gs` into your Google Sheet, set `TEAM_PASSCODE` in Script Properties, and deploy as a Web App.
-2. Put your Web App URL in `.env.local` (`VITE_APPS_SCRIPT_URL=...`) and run `npm run deploy:pages` to publish directly to GitHub Pages (or enable the optional GitHub Actions workflow in `docs/github-pages-workflow.yml`).
-
-## Local Development
-
-```powershell
-npm install
-npm run dev
-```
-
-Copy `.env.example` to `.env.local` and set `VITE_APPS_SCRIPT_URL` to connect to your live Google Sheet.
+## Setup & Deploy
+1. Follow [`apps-script/README.md`](./apps-script/README.md) to deploy `apps-script/Code.gs` and set `TEAM_PASSCODE`.
+2. Add your Web App URL in `.env.local` (`VITE_APPS_SCRIPT_URL=...`).
+3. Run `npm run deploy:pages` to publish to GitHub Pages.
 
 ## Scripts
-
-- `npm run dev` — start local dev server
-- `npm run typecheck` — run TypeScript compiler checks
-- `npm test` — run Vitest unit & component tests
-- `npm run build` — build production static bundle into `dist/`
+- `npm run dev` — local dev server
+- `npm run typecheck` — TypeScript check
+- `npm test` — unit & component tests
+- `npm run build` — production build
+- `npm run deploy:pages` — build and deploy to `gh-pages`
