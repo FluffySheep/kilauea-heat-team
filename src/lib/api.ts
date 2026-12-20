@@ -110,5 +110,6 @@ export async function fetchScheduleFromSheet(passcode: string): Promise<RawSheet
     sheetName: data.sheetName || 'Schedule',
     rows: data.rows || [],
     backgrounds: data.backgrounds || [],
+    waivers: data.waivers ?? null,
   };
 }

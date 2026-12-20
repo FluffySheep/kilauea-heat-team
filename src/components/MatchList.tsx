@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, CheckCircle2, XCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
 import {
@@ -207,12 +207,6 @@ export function MatchList({ schedule }: MatchListProps) {
 
       {/* Compact Legend */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-stone-500 px-1">
-        <span className="inline-flex items-center gap-1">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Waiver signed
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <XCircle className="h-3.5 w-3.5 text-red-500" /> Waiver pending
-        </span>
         {schedule.legend.map((item, idx) => (
           <span key={idx} className="inline-flex items-center gap-1.5">
             {item.isYellow && (
@@ -247,11 +241,6 @@ function CompactRosterGroup({
             <li key={p.id} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-stone-400 font-semibold tabular-nums w-6">{p.rank}</span>
-                {p.waiverStatus === 'signed' ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                ) : p.waiverStatus === 'missing' ? (
-                  <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                ) : null}
                 <span className="truncate text-stone-800">{p.name}</span>
               </div>
               <span

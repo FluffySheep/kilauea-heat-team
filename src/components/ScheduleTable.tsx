@@ -1,5 +1,4 @@
 import { Fragment } from 'react';
-import { CheckCircle2, XCircle } from 'lucide-react';
 import type { AvailabilityCell, ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
 import {
@@ -65,8 +64,8 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 <th className="sticky left-0 z-20 bg-stone-50 px-2.5 py-2 font-bold text-stone-500 w-12 text-center border-r border-stone-200">
                   Rank
                 </th>
-                <th className="sticky left-12 z-20 bg-stone-50 px-3 py-2 font-bold text-stone-700 min-w-[168px] border-r border-stone-200 sticky-col-shadow">
-                  Waiver / Name
+                <th className="sticky left-12 z-20 bg-stone-50 px-3 py-2 font-bold text-stone-700 min-w-[160px] border-r border-stone-200 sticky-col-shadow">
+                  Name
                 </th>
                 {schedule.matches.map((match) => (
                   <th
@@ -290,22 +289,9 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                         {player.rank || '—'}
                       </td>
                       <td className="sticky left-12 z-10 bg-white px-3 py-2 border-r border-stone-200 sticky-col-shadow">
-                        <div className="flex items-center gap-1.5">
-                          {player.waiverStatus === 'signed' ? (
-                            <CheckCircle2
-                              className="h-3.5 w-3.5 print:h-2.5 print:w-2.5 text-emerald-600 shrink-0"
-                              aria-label="Waiver signed"
-                            />
-                          ) : player.waiverStatus === 'missing' ? (
-                            <XCircle
-                              className="h-3.5 w-3.5 print:h-2.5 print:w-2.5 text-red-500 shrink-0"
-                              aria-label="Waiver pending"
-                            />
-                          ) : null}
-                          <span className="font-medium text-stone-800 truncate print:whitespace-nowrap">
-                            {player.name}
-                          </span>
-                        </div>
+                        <span className="font-medium text-stone-800 truncate block print:whitespace-nowrap">
+                          {player.name}
+                        </span>
                       </td>
                       {schedule.matches.map((match) => {
                         const cell = player.cells[match.colIndex];
@@ -335,12 +321,6 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
 
       {/* Compact Legend */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs print:text-[9px] text-stone-500 print:text-stone-700 px-1">
-        <span className="inline-flex items-center gap-1">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Waiver signed
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <XCircle className="h-3.5 w-3.5 text-red-500" /> Waiver pending
-        </span>
         {schedule.legend.map((item, idx) => (
           <span key={idx} className="inline-flex items-center gap-1.5">
             {item.isYellow && (

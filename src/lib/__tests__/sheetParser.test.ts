@@ -107,9 +107,25 @@ describe('parseSchedulePayload', () => {
     expect(women).toHaveLength(5);
     expect(men).toHaveLength(6);
 
-    // Waiver statuses
-    expect(women[0]).toMatchObject({ name: 'Maya Tanaka', rank: '3.5', waiverStatus: 'missing' });
-    expect(men[3]).toMatchObject({ name: 'Devon Brooks', rank: '4.0', waiverStatus: 'signed' });
+    // Roster names parsed cleanly (no waiver emojis on Schedule tab)
+    expect(women[0]).toMatchObject({ name: 'Maya Tanaka', rank: '3.5' });
+    expect(men[3]).toMatchObject({ name: 'Devon Brooks', rank: '4.0' });
+
+    // Separate Waivers tab parsed cleanly
+    expect(parsed.hasWaiversSheet).toBe(true);
+    expect(parsed.waivers).toHaveLength(11);
+    expect(parsed.waivers[0]).toMatchObject({
+      group: 'women',
+      name: 'Maya Tanaka',
+      status: 'missing',
+      statusLabel: 'Pending',
+    });
+    expect(parsed.waivers[1]).toMatchObject({
+      group: 'women',
+      name: 'Claire Santos',
+      status: 'signed',
+      statusLabel: 'Signed',
+    });
 
     // Legend rows parsed cleanly
     expect(parsed.legend).toHaveLength(2);

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Grid3X3, List, Loader2, Lock, Printer, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarDays,
+  FileCheck2,
+  Grid3X3,
+  List,
+  Loader2,
+  Lock,
+  Printer,
+  RefreshCw,
+} from 'lucide-react';
 import {
   ScheduleApiError,
   fetchScheduleFromSheet,
@@ -11,11 +21,13 @@ import type { ParsedSchedule } from './types/schedule';
 import { PasscodeGate } from './components/PasscodeGate';
 import { ScheduleTable } from './components/ScheduleTable';
 import { MatchList } from './components/MatchList';
+import { WaiversTable } from './components/WaiversTable';
 
 const STORAGE_PASSCODE_KEY = 'kh_team_passcode';
-type ViewMode = 'grid' | 'list';
+type ActiveTab = 'schedule' | 'waivers';
+type ScheduleViewMode = 'grid' | 'list';
 
-function getDefaultView(): ViewMode {
+function getDefaultView(): ScheduleViewMode {
   if (typeof window !== 'undefined' && window.innerWidth < 768) {
     return 'list';
   }
@@ -41,7 +53,8 @@ export function App() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>(getDefaultView);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('schedule');
+  const [viewMode, setViewMode] = useState<ScheduleViewMode>(getDefaultView);
 
   const loadWithPasscode = useCallback(
     async (code: string, remember: boolean, isRefreshAction = false) => {
@@ -152,10 +165,16 @@ export function App() {
           <div>
             <h1 className="text-lg sm:text-xl print:text-base font-extrabold tracking-tight text-stone-900">
               {schedule.title}
+              {activeTab === 'waivers' && (
+                <span className="hidden print:inline font-semibold text-stone-600"> — Waivers</span>
+              )}
             </h1>
             {schedule.captainName && (
               <p className="text-xs text-stone-500 mt-0.5 tabular-nums print:text-stone-700">
-                Captain: <span className="font-semibold text-stone-700 print:text-stone-900">{schedule.captainName}</span>
+                Captain:{' '}
+                <span className="font-semibold text-stone-700 print:text-stone-900">
+                  {schedule.captainName}
+                </span>
                 {cleanCaptainPhone && (
                   <>
                     {' · '}
@@ -176,34 +195,69 @@ export function App() {
           </p>
 
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <div className="inline-flex rounded-lg bg-stone-100 p-0.5 text-xs font-semibold">
+            {/* Top Tabs: Schedule | Waivers */}
+            <div
+              role="tablist"
+              aria-label="Sheet tabs"
+              className="inline-flex rounded-lg bg-stone-100 p-0.5 text-xs font-semibold"
+            >
               <button
                 type="button"
-                onClick={() => setViewMode('grid')}
+                role="tab"
+                aria-selected={activeTab === 'schedule'}
+                onClick={() => setActiveTab('schedule')}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 transition cursor-pointer ${
-                  viewMode === 'grid' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                  activeTab === 'schedule' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
                 }`}
               >
-                <Grid3X3 className="h-3.5 w-3.5" />
-                <span>Grid</span>
+                <CalendarDays className="h-3.5 w-3.5" />
+                <span>Schedule</span>
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('list')}
+                role="tab"
+                aria-selected={activeTab === 'waivers'}
+                onClick={() => setActiveTab('waivers')}
                 className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 transition cursor-pointer ${
-                  viewMode === 'list' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                  activeTab === 'waivers' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
                 }`}
               >
-                <List className="h-3.5 w-3.5" />
-                <span>List</span>
+                <FileCheck2 className="h-3.5 w-3.5" />
+                <span>Waivers</span>
               </button>
             </div>
+
+            {/* Grid | List switcher (Schedule tab only) */}
+            {activeTab === 'schedule' && (
+              <div className="inline-flex rounded-lg bg-stone-100 p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 transition cursor-pointer ${
+                    viewMode === 'grid' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                  }`}
+                >
+                  <Grid3X3 className="h-3.5 w-3.5" />
+                  <span>Grid</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 transition cursor-pointer ${
+                    viewMode === 'list' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                  <span>List</span>
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-700 cursor-pointer"
-              title="Print schedule (landscape)"
+              title="Print"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Print</span>
@@ -243,14 +297,20 @@ export function App() {
           </div>
         )}
 
-        <div className={viewMode === 'grid' ? 'block' : 'hidden print:block'}>
-          <ScheduleTable schedule={schedule} />
-        </div>
+        {activeTab === 'schedule' ? (
+          <>
+            <div className={viewMode === 'grid' ? 'block' : 'hidden print:block'}>
+              <ScheduleTable schedule={schedule} />
+            </div>
 
-        {viewMode === 'list' && (
-          <div className="print:hidden">
-            <MatchList schedule={schedule} />
-          </div>
+            {viewMode === 'list' && (
+              <div className="print:hidden">
+                <MatchList schedule={schedule} />
+              </div>
+            )}
+          </>
+        ) : (
+          <WaiversTable schedule={schedule} />
         )}
       </main>
     </div>

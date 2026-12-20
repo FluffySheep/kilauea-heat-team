@@ -1,3 +1,9 @@
+export interface RawWaiversData {
+  sheetName: string;
+  rows: string[][];
+  backgrounds?: string[][];
+}
+
 export interface RawSheetResponse {
   ok: boolean;
   error?: string;
@@ -7,6 +13,7 @@ export interface RawSheetResponse {
   sheetName?: string;
   rows?: string[][];
   backgrounds?: string[][];
+  waivers?: RawWaiversData | null;
 }
 
 export interface RawSheetPayload {
@@ -15,6 +22,7 @@ export interface RawSheetPayload {
   sheetName: string;
   rows: string[][];
   backgrounds: string[][];
+  waivers?: RawWaiversData | null;
 }
 
 export type PlayerGroup = 'women' | 'men' | 'other';
@@ -39,6 +47,16 @@ export interface PlayerRow {
   rawName: string;
   waiverStatus: WaiverStatus;
   cells: Record<number, AvailabilityCell>;
+}
+
+export interface WaiverEntry {
+  id: string;
+  group: PlayerGroup;
+  rank: string;
+  name: string;
+  status: WaiverStatus;
+  statusLabel: string;
+  notes: string;
 }
 
 export interface MatchColumn {
@@ -78,6 +96,8 @@ export interface ParsedSchedule {
   captainPhone: string;
   matches: MatchColumn[];
   players: PlayerRow[];
+  waivers: WaiverEntry[];
+  hasWaiversSheet: boolean;
   legend: LegendItem[];
   updatedAt: string;
   timeZone: string;

@@ -7,6 +7,8 @@ import type {
   PlayerGroup,
   PlayerRow,
   RawSheetPayload,
+  RawWaiversData,
+  WaiverEntry,
   WaiverStatus,
 } from '../types/schedule';
 
@@ -308,6 +310,150 @@ function isRowAllEmpty(row: string[] | undefined): boolean {
   return row.every((cell) => !(cell || '').trim());
 }
 
+function parseWaiverStatusValue(raw: string): { status: WaiverStatus; label: string } {
+  const trimmed = (raw || '').trim();
+  const lower = trimmed.toLowerCase();
+
+  if (
+    /^[✅✔☑✓]/u.test(trimmed) ||
+    lower === 'signed' ||
+    lower === 'yes' ||
+    lower === 'y' ||
+    lower === 'true' ||
+    lower === 'done' ||
+    lower === 'complete' ||
+    lower === 'completed' ||
+    lower === 'submitted' ||
+    lower === 'ok'
+  ) {
+    return { status: 'signed', label: 'Signed' };
+  }
+
+  if (
+    !trimmed ||
+    /^[❌✖✗✘]/u.test(trimmed) ||
+    lower === 'pending' ||
+    lower === 'no' ||
+    lower === 'n' ||
+    lower === 'false' ||
+    lower === 'missing' ||
+    lower === 'needed' ||
+    lower === 'incomplete'
+  ) {
+    return { status: 'missing', label: 'Pending' };
+  }
+
+  return { status: 'unknown', label: trimmed };
+}
+
+function parseGroupLabel(raw: string): PlayerGroup {
+  const lower = (raw || '').trim().toLowerCase();
+  if (lower.startsWith('w') || lower.startsWith('f')) return 'women';
+  if (lower.startsWith('m')) return 'men';
+  return 'other';
+}
+
+export function parseWaiversSheet(
+  waiversData: RawWaiversData | null | undefined,
+  fallbackPlayers: PlayerRow[]
+): { entries: WaiverEntry[]; hasWaiversSheet: boolean } {
+  if (waiversData && waiversData.rows && waiversData.rows.length > 0) {
+    const rows = waiversData.rows;
+    let headerIdx = -1;
+    let groupCol = -1;
+    let rankCol = -1;
+    let nameCol = -1;
+    let statusCol = -1;
+    let notesCol = -1;
+
+    const maxScan = Math.min(rows.length, 6);
+    for (let r = 0; r < maxScan; r++) {
+      const cells = (rows[r] || []).map((c) => (c || '').trim().toLowerCase());
+      const nonEmptyCount = cells.filter(Boolean).length;
+      if (nonEmptyCount < 2) continue;
+
+      const foundName = cells.findIndex((c) => c === 'name' || c === 'player' || c === 'player name');
+      const foundStatus = cells.findIndex(
+        (c) => c === 'waiver' || c === 'waiver status' || c === 'status' || c === 'signed'
+      );
+      if (foundName !== -1 || foundStatus !== -1) {
+        headerIdx = r;
+        groupCol = cells.findIndex((c) => c === 'group' || c === 'gender' || c === 'division');
+        rankCol = cells.findIndex((c) => c === 'rank' || c === 'ntrp' || c === 'rating');
+        nameCol = foundName !== -1 ? foundName : 2;
+        statusCol = foundStatus !== -1 ? foundStatus : nameCol + 1;
+        notesCol = cells.findIndex((c) => c.includes('note'));
+        break;
+      }
+    }
+
+    // Fallback column layout if header row was omitted: Group | Rank | Name | Waiver
+    if (headerIdx === -1) {
+      headerIdx = -1;
+      groupCol = 0;
+      rankCol = 1;
+      nameCol = 2;
+      statusCol = 3;
+    }
+
+    const entries: WaiverEntry[] = [];
+    for (let r = headerIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (isRowAllEmpty(row)) continue;
+
+      const rawName = (row[nameCol] || '').trim();
+      if (!rawName) continue;
+
+      const { name, waiverStatus: inlineStatus } = parseWaiverAndName(rawName);
+      if (!name) continue;
+
+      const rawStatus = statusCol >= 0 ? (row[statusCol] || '').trim() : '';
+      const parsedStatus = rawStatus
+        ? parseWaiverStatusValue(rawStatus)
+        : inlineStatus !== 'unknown'
+          ? { status: inlineStatus, label: inlineStatus === 'signed' ? 'Signed' : 'Pending' }
+          : { status: 'missing' as WaiverStatus, label: 'Pending' };
+
+      const group = groupCol >= 0 ? parseGroupLabel(row[groupCol] || '') : 'other';
+      const rank = rankCol >= 0 ? (row[rankCol] || '').trim() : '';
+      const notes = notesCol >= 0 ? (row[notesCol] || '').trim() : '';
+
+      entries.push({
+        id: `waiver-${r}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        group,
+        rank,
+        name,
+        status: parsedStatus.status,
+        statusLabel: parsedStatus.label,
+        notes,
+      });
+    }
+
+    return { entries, hasWaiversSheet: true };
+  }
+
+  // Backward-compatible fallback if Apps Script hasn't been redeployed yet and Schedule still has emojis
+  const hasInlineWaivers = fallbackPlayers.some((p) => p.waiverStatus !== 'unknown');
+  const entries: WaiverEntry[] = hasInlineWaivers
+    ? fallbackPlayers.map((p) => ({
+        id: `waiver-fallback-${p.id}`,
+        group: p.group,
+        rank: p.rank,
+        name: p.name,
+        status: p.waiverStatus,
+        statusLabel:
+          p.waiverStatus === 'signed'
+            ? 'Signed'
+            : p.waiverStatus === 'missing'
+              ? 'Pending'
+              : 'Unknown',
+        notes: '',
+      }))
+    : [];
+
+  return { entries, hasWaiversSheet: false };
+}
+
 export function parseSchedulePayload(
   payload: RawSheetPayload,
   now: Date = new Date()
@@ -552,6 +698,8 @@ export function parseSchedulePayload(
     });
   }
 
+  const { entries: waivers, hasWaiversSheet } = parseWaiversSheet(payload.waivers, players);
+
   return {
     title,
     seasonYear,
@@ -559,6 +707,8 @@ export function parseSchedulePayload(
     captainPhone,
     matches,
     players,
+    waivers,
+    hasWaiversSheet,
     legend,
     updatedAt: payload.updatedAt,
     timeZone,
