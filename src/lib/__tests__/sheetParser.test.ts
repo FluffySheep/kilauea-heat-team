@@ -7,7 +7,7 @@ import {
   parseSchedulePayload,
   parseWaiverAndName,
 } from '../sheetParser';
-import { DEMO_SCHEDULE_PAYLOAD } from '../../data/demoSchedule';
+import { TEST_SCHEDULE_PAYLOAD } from '../../test/fixtures';
 
 describe('isYellowHighlight', () => {
   it('detects Google Sheets yellow highlight swatches', () => {
@@ -74,7 +74,7 @@ describe('classifyAvailabilityCell', () => {
 describe('parseSchedulePayload', () => {
   it('parses the 21x17 schedule structure including yellow schedule changes, groups, and legend', () => {
     const parsed = parseSchedulePayload(
-      DEMO_SCHEDULE_PAYLOAD,
+      TEST_SCHEDULE_PAYLOAD,
       new Date('2026-12-19T20:00:00Z')
     );
 

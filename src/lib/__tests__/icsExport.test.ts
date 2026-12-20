@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildMatchIcs, parseMatchTime } from '../icsExport';
 import { parseSchedulePayload } from '../sheetParser';
-import { DEMO_SCHEDULE_PAYLOAD } from '../../data/demoSchedule';
+import { TEST_SCHEDULE_PAYLOAD } from '../../test/fixtures';
 
 describe('parseMatchTime', () => {
   it('parses 12-hour and 24-hour time formats', () => {
@@ -16,7 +16,7 @@ describe('parseMatchTime', () => {
 describe('buildMatchIcs', () => {
   it('generates a timed HST calendar event with VTIMEZONE and schedule change prefix', () => {
     const schedule = parseSchedulePayload(
-      DEMO_SCHEDULE_PAYLOAD,
+      TEST_SCHEDULE_PAYLOAD,
       new Date('2026-12-19T20:00:00Z')
     );
 
@@ -34,7 +34,7 @@ describe('buildMatchIcs', () => {
 
   it('falls back to an all-day event when match time is blank', () => {
     const schedule = parseSchedulePayload(
-      DEMO_SCHEDULE_PAYLOAD,
+      TEST_SCHEDULE_PAYLOAD,
       new Date('2026-12-19T20:00:00Z')
     );
     const untimed = { ...schedule.matches[0], time: '' };

@@ -1,5 +1,4 @@
 import type { RawSheetPayload, RawSheetResponse } from '../types/schedule';
-import { DEMO_SCHEDULE_PAYLOAD } from '../data/demoSchedule';
 
 export type FetchErrorCode =
   | 'NOT_CONFIGURED'
@@ -25,19 +24,6 @@ export function getAppsScriptUrl(): string {
 
 export function getTeamBrandName(): string {
   return (import.meta.env.VITE_TEAM_BRAND || 'Kilauea Heat Tennis').trim();
-}
-
-export function isDemoModeRequested(): boolean {
-  if (typeof window === 'undefined') return false;
-  const params = new URLSearchParams(window.location.search);
-  return params.get('demo') === '1' || params.get('demo') === 'true';
-}
-
-export function getDemoPayload(): RawSheetPayload {
-  return {
-    ...DEMO_SCHEDULE_PAYLOAD,
-    updatedAt: new Date().toISOString(),
-  };
 }
 
 /**

@@ -7,7 +7,8 @@ A clean, mobile-friendly, read-only web app that showcases the **`Schedule` tab*
 - **Strictly `Schedule` tab only:** A lightweight Google Apps Script Web App (`apps-script/Code.gs`) reads *only* the `Schedule` tab (`gid=1781350520`) and never exposes other tabs.
 - **Server-side passcode gate:** The shared team passcode is stored privately in Google Apps Script `ScriptProperties` — never in this repository or the built HTML/JS.
 - **Preserves yellow schedule changes:** Reads both formatted values and cell background colors so yellow schedule-change highlights appear automatically.
-- **Zero private data in Git:** Only anonymized synthetic sample data is included for unit tests and `?demo=1` preview mode.
+- **3-Line 7.0 Mixed Doubles Rules:** Validates assigned court lineups (1 Woman + 1 Man, combined NTRP ≤ 7.0) and automatically flags weeks where player availability causes a ≤ 7.0 rating crunch.
+- **Zero private data in Git:** No real roster names, phone numbers, or passcodes are stored in the repository; everything loads live from Apps Script after entering the team passcode.
 
 ## Setup
 
@@ -21,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:5173/?demo=1` to preview the UI with synthetic sample data, or copy `.env.example` to `.env.local` and set `VITE_APPS_SCRIPT_URL` to connect to your live Google Sheet.
+Copy `.env.example` to `.env.local` and set `VITE_APPS_SCRIPT_URL` to connect to your live Google Sheet.
 
 ## Scripts
 

@@ -15,7 +15,6 @@ describe('PasscodeGate', () => {
         isLoading={false}
         errorMessage={null}
         onUnlock={onUnlock}
-        onEnterDemo={vi.fn()}
       />
     );
 
@@ -34,17 +33,13 @@ describe('PasscodeGate', () => {
         isLoading={false}
         errorMessage="Incorrect team passcode."
         onUnlock={vi.fn()}
-        onEnterDemo={vi.fn()}
       />
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent('Incorrect team passcode.');
   });
 
-  it('offers demo preview button when Apps Script URL is not configured', async () => {
-    const user = userEvent.setup();
-    const onEnterDemo = vi.fn();
-
+  it('does not render a sample schedule preview button when unconfigured', () => {
     render(
       <PasscodeGate
         brandName="Kilauea Heat Tennis"
@@ -52,11 +47,10 @@ describe('PasscodeGate', () => {
         isLoading={false}
         errorMessage={null}
         onUnlock={vi.fn()}
-        onEnterDemo={onEnterDemo}
       />
     );
 
-    await user.click(screen.getByRole('button', { name: /preview with sample schedule/i }));
-    expect(onEnterDemo).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toHaveTextContent(/not connected yet/i);
+    expect(screen.queryByRole('button', { name: /sample/i })).not.toBeInTheDocument();
   });
 });

@@ -10,7 +10,9 @@ import {
 } from 'lucide-react';
 import type { MatchColumn, ParsedSchedule } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
+import { analyzeMatchPairings, inferMaxCombinedRating } from '../lib/mixedDoubles';
 import { downloadMatchIcs } from '../lib/icsExport';
+import { MixedLinesPanel } from './MixedLinesPanel';
 
 interface MatchDetailModalProps {
   schedule: ParsedSchedule;
@@ -39,6 +41,8 @@ export function MatchDetailModal({ schedule, match, onClose }: MatchDetailModalP
   if (!match) return null;
 
   const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
+  const maxCombined = inferMaxCombinedRating(schedule.title);
+  const pairingAnalysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
   const women = schedule.players.filter((p) => p.group === 'women');
   const men = schedule.players.filter((p) => p.group === 'men');
   const cleanOppPhone = match.oppCaptainPhone.replace(/[^\d+]/g, '');
@@ -119,6 +123,8 @@ export function MatchDetailModal({ schedule, match, onClose }: MatchDetailModalP
               )}
             </div>
           )}
+
+          {!match.isBye && <MixedLinesPanel analysis={pairingAnalysis} />}
 
           {/* Availability Summary */}
           <div className="grid grid-cols-2 gap-3 pt-1">

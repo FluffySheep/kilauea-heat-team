@@ -4,9 +4,7 @@ import {
   ScheduleApiError,
   fetchScheduleFromSheet,
   getAppsScriptUrl,
-  getDemoPayload,
   getTeamBrandName,
-  isDemoModeRequested,
 } from './lib/api';
 import { parseSchedulePayload } from './lib/sheetParser';
 import type { MatchColumn, ParsedSchedule } from './types/schedule';
@@ -33,7 +31,6 @@ export function App() {
   const isConfigured = Boolean(getAppsScriptUrl());
   const brandName = getTeamBrandName();
 
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => isDemoModeRequested());
   const [activePasscode, setActivePasscode] = useState<string>(() => {
     try {
       return localStorage.getItem(STORAGE_PASSCODE_KEY) || '';
@@ -42,15 +39,9 @@ export function App() {
     }
   });
 
-  const [schedule, setSchedule] = useState<ParsedSchedule | null>(() => {
-    if (isDemoModeRequested()) {
-      return parseSchedulePayload(getDemoPayload());
-    }
-    return null;
-  });
-
+  const [schedule, setSchedule] = useState<ParsedSchedule | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(() => {
-    return !isDemoModeRequested() && isConfigured && Boolean(activePasscode);
+    return isConfigured && Boolean(activePasscode);
   });
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -60,7 +51,6 @@ export function App() {
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
   const [activeModalMatch, setActiveModalMatch] = useState<MatchColumn | null>(null);
 
-  // Restore saved player preference by name once schedule loads
   const restorePlayerSelection = useCallback((parsed: ParsedSchedule) => {
     try {
       const savedName = localStorage.getItem(STORAGE_PLAYER_KEY);
@@ -91,7 +81,6 @@ export function App() {
         const parsed = parseSchedulePayload(raw);
         setSchedule(parsed);
         setActivePasscode(code.trim());
-        setIsDemoMode(false);
         setErrorMessage(null);
         setRefreshError(null);
         restorePlayerSelection(parsed);
@@ -133,9 +122,9 @@ export function App() {
 
   // Auto-unlock on page load if a remembered passcode exists
   useEffect(() => {
-    if (isDemoMode || !isConfigured || !activePasscode || schedule) return;
+    if (!isConfigured || !activePasscode || schedule) return;
     void loadWithPasscode(activePasscode, true, false);
-  }, [isDemoMode, isConfigured, activePasscode, schedule, loadWithPasscode]);
+  }, [isConfigured, activePasscode, schedule, loadWithPasscode]);
 
   const handleSelectPlayer = (playerId: string) => {
     setSelectedPlayerId(playerId);
@@ -151,23 +140,7 @@ export function App() {
     }
   };
 
-  const handleEnterDemo = () => {
-    const parsed = parseSchedulePayload(getDemoPayload());
-    setIsDemoMode(true);
-    setSchedule(parsed);
-    setErrorMessage(null);
-    setRefreshError(null);
-  };
-
   const handleRefresh = () => {
-    if (isDemoMode) {
-      setIsRefreshing(true);
-      setTimeout(() => {
-        setSchedule(parseSchedulePayload(getDemoPayload()));
-        setIsRefreshing(false);
-      }, 250);
-      return;
-    }
     if (activePasscode) {
       const remember = Boolean(localStorage.getItem(STORAGE_PASSCODE_KEY));
       void loadWithPasscode(activePasscode, remember, true);
@@ -182,15 +155,9 @@ export function App() {
     }
     setActivePasscode('');
     setSchedule(null);
-    setIsDemoMode(false);
     setErrorMessage(null);
     setRefreshError(null);
     setActiveModalMatch(null);
-    if (typeof window !== 'undefined' && window.location.search.includes('demo=')) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('demo');
-      window.history.replaceState({}, '', url.toString());
-    }
   };
 
   const nextMatch = useMemo(() => {
@@ -203,7 +170,6 @@ export function App() {
     return schedule.players.find((p) => p.id === selectedPlayerId) || null;
   }, [schedule, selectedPlayerId]);
 
-  // Initial auto-unlock spinner
   if (!schedule && isLoading && activePasscode) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#fafaf9] text-stone-600 px-4">
@@ -213,7 +179,6 @@ export function App() {
     );
   }
 
-  // Passcode Lock Screen
   if (!schedule) {
     return (
       <PasscodeGate
@@ -222,7 +187,6 @@ export function App() {
         isLoading={isLoading}
         errorMessage={errorMessage}
         onUnlock={(code, remember) => void loadWithPasscode(code, remember, false)}
-        onEnterDemo={handleEnterDemo}
       />
     );
   }
@@ -231,7 +195,6 @@ export function App() {
     <div className="min-h-screen flex flex-col bg-[#fafaf9]">
       <HeaderBar
         schedule={schedule}
-        isDemoMode={isDemoMode}
         isRefreshing={isRefreshing}
         onRefresh={handleRefresh}
         onLock={handleLock}

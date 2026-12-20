@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, Flame, Lock, ShieldCheck, Sparkles, AlertCircle, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Flame, Lock, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
 
 interface PasscodeGateProps {
   brandName: string;
@@ -7,7 +7,6 @@ interface PasscodeGateProps {
   isLoading: boolean;
   errorMessage: string | null;
   onUnlock: (passcode: string, remember: boolean) => void;
-  onEnterDemo: () => void;
 }
 
 export function PasscodeGate({
@@ -16,7 +15,6 @@ export function PasscodeGate({
   isLoading,
   errorMessage,
   onUnlock,
-  onEnterDemo,
 }: PasscodeGateProps) {
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
@@ -51,8 +49,9 @@ export function PasscodeGate({
             </div>
 
             <p className="text-sm text-stone-600 leading-relaxed mb-6">
-              Enter the team passcode from your captain to view match times, locations, availability,
-              and schedule updates. <span className="font-medium text-stone-800">No Google account required.</span>
+              Enter the team passcode from your captain to view match times, locations, 3-line 7.0
+              mixed doubles availability, and schedule updates.{' '}
+              <span className="font-medium text-stone-800">No Google account required.</span>
             </p>
 
             {!isConfigured && (
@@ -60,11 +59,12 @@ export function PasscodeGate({
                 role="status"
                 className="mb-5 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 leading-relaxed"
               >
-                <p className="font-semibold mb-1">Google Apps Script URL not connected yet</p>
+                <p className="font-semibold mb-1">Google Sheet not connected yet</p>
                 <p className="text-amber-800">
-                  Set <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">VITE_APPS_SCRIPT_URL</code>{' '}
-                  in GitHub repository variables (or <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">.env.local</code>)
-                  following <code className="font-mono">apps-script/README.md</code>, or preview the layout with sample data below.
+                  Deploy <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">apps-script/Code.gs</code>{' '}
+                  in your Google Sheet, add <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">VITE_APPS_SCRIPT_URL</code>{' '}
+                  to <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">.env.local</code>, and run{' '}
+                  <code className="font-mono bg-amber-100 px-1 py-0.5 rounded">npm run deploy:pages</code>.
                 </p>
               </div>
             )}
@@ -144,19 +144,6 @@ export function PasscodeGate({
                 )}
               </button>
             </form>
-
-            {!isConfigured && (
-              <div className="mt-4 pt-4 border-t border-stone-100">
-                <button
-                  type="button"
-                  onClick={onEnterDemo}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 font-medium text-sm py-2.5 px-4 transition cursor-pointer"
-                >
-                  <Sparkles className="h-4 w-4 text-[#d94e34]" />
-                  <span>Preview with Sample Schedule</span>
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="bg-stone-50 border-t border-stone-100 px-7 py-3.5 flex items-center gap-2 text-xs text-stone-500">

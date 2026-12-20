@@ -2,6 +2,11 @@ import { Fragment } from 'react';
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import type { AvailabilityCell, MatchColumn, ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
+import {
+  analyzeMatchPairings,
+  formatRating,
+  inferMaxCombinedRating,
+} from '../lib/mixedDoubles';
 
 interface ScheduleMatrixViewProps {
   schedule: ParsedSchedule;
@@ -81,6 +86,8 @@ export function ScheduleMatrixView({
   }
 
   const hasAnyOppPhone = schedule.matches.some((m) => Boolean(m.oppCaptainPhone));
+  const maxCombined = inferMaxCombinedRating(schedule.title);
+  const limitLabel = formatRating(maxCombined);
 
   return (
     <div className="space-y-3">
@@ -254,6 +261,66 @@ export function ScheduleMatrixView({
                   ))}
                 </tr>
               )}
+
+              {/* Row 6: 3-Line Mixed Doubles Legality Summary (<= 7.0) */}
+              <tr className="border-b border-stone-200 bg-stone-50/90">
+                <th
+                  colSpan={2}
+                  scope="row"
+                  className="sticky left-0 z-20 bg-stone-50 px-3 py-1.5 text-right font-bold text-stone-500 uppercase tracking-wide text-[10px] border-r border-stone-200 sticky-col-shadow"
+                  title={`3 mixed doubles courts (1W + 1M, combined NTRP ≤ ${limitLabel})`}
+                >
+                  {limitLabel} Lines
+                </th>
+                {schedule.matches.map((match) => {
+                  if (match.isBye) {
+                    return (
+                      <td
+                        key={match.colIndex}
+                        className="px-2 py-1.5 text-center text-[11px] text-stone-400 border-r border-stone-100 last:border-r-0"
+                      >
+                        BYE
+                      </td>
+                    );
+                  }
+                  const analysis = analyzeMatchPairings(
+                    schedule.players,
+                    match.colIndex,
+                    maxCombined
+                  );
+                  const isBad = analysis.hasAssignedLineup
+                    ? analysis.assignedHasErrors
+                    : !analysis.canFieldFullMatch;
+                  const label = analysis.hasAssignedLineup
+                    ? analysis.assignedHasErrors
+                      ? 'Check'
+                      : `${analysis.assignedValidCount}/${analysis.requiredLines} set`
+                    : `${Math.min(analysis.maxLegalLines, analysis.requiredLines)}/${analysis.requiredLines}`;
+
+                  return (
+                    <td
+                      key={match.colIndex}
+                      onClick={() => onSelectMatch(match)}
+                      title={
+                        analysis.shortfallReason ||
+                        `Click to view 3-line ≤ ${limitLabel} mixed doubles pairings`
+                      }
+                      className="px-2 py-1.5 text-center border-r border-stone-100 last:border-r-0 cursor-pointer hover:bg-stone-100/80"
+                    >
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                          isBad
+                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        }`}
+                      >
+                        {isBad && <AlertTriangle className="h-2.5 w-2.5 shrink-0" />}
+                        <span>{label}</span>
+                      </span>
+                    </td>
+                  );
+                })}
+              </tr>
             </thead>
 
             <tbody>

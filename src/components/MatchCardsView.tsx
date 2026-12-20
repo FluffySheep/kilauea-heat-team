@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import type { AvailabilityCell, MatchColumn, ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
+import { analyzeMatchPairings, inferMaxCombinedRating } from '../lib/mixedDoubles';
 import { downloadMatchIcs } from '../lib/icsExport';
+import { MixedLinesBadge, MixedLinesPanel } from './MixedLinesPanel';
 
 interface MatchCardsViewProps {
   schedule: ParsedSchedule;
@@ -189,6 +191,8 @@ function MatchCard({
   onToggle,
 }: MatchCardProps) {
   const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
+  const maxCombined = inferMaxCombinedRating(schedule.title);
+  const pairingAnalysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
   const myCell = highlightedPlayer ? highlightedPlayer.cells[match.colIndex] : undefined;
   const cleanOppPhone = match.oppCaptainPhone.replace(/[^\d+]/g, '');
 
@@ -313,13 +317,14 @@ function MatchCard({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 text-xs tabular-nums">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
               <span className="rounded-md bg-rose-50 text-rose-800 px-2 py-1 font-semibold">
                 W {summary.womenAvailable}/{summary.womenTotal}
               </span>
               <span className="rounded-md bg-sky-50 text-sky-800 px-2 py-1 font-semibold">
                 M {summary.menAvailable}/{summary.menTotal}
               </span>
+              {!match.isBye && <MixedLinesBadge analysis={pairingAnalysis} />}
             </div>
 
             {match.isoDate && !match.isBye && (
@@ -346,23 +351,26 @@ function MatchCard({
           </div>
         </div>
 
-        {/* Expandable Roster Availability Breakdown */}
+        {/* Expandable 3-Line Mixed Doubles + Roster Availability Breakdown */}
         {isExpanded && (
-          <div className="mt-4 pt-4 border-t border-stone-100 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <GroupAvailabilityList
-              title="Women"
-              accentClass="bg-rose-50/70 border-rose-200/70 text-rose-900"
-              players={women}
-              colIndex={match.colIndex}
-              highlightedPlayerId={highlightedPlayer?.id || ''}
-            />
-            <GroupAvailabilityList
-              title="Men"
-              accentClass="bg-sky-50/70 border-sky-200/70 text-sky-900"
-              players={men}
-              colIndex={match.colIndex}
-              highlightedPlayerId={highlightedPlayer?.id || ''}
-            />
+          <div className="mt-4 pt-4 border-t border-stone-100 space-y-4">
+            {!match.isBye && <MixedLinesPanel analysis={pairingAnalysis} />}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <GroupAvailabilityList
+                title="Women"
+                accentClass="bg-rose-50/70 border-rose-200/70 text-rose-900"
+                players={women}
+                colIndex={match.colIndex}
+                highlightedPlayerId={highlightedPlayer?.id || ''}
+              />
+              <GroupAvailabilityList
+                title="Men"
+                accentClass="bg-sky-50/70 border-sky-200/70 text-sky-900"
+                players={men}
+                colIndex={match.colIndex}
+                highlightedPlayerId={highlightedPlayer?.id || ''}
+              />
+            </div>
           </div>
         )}
       </div>

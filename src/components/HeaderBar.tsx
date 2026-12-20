@@ -1,9 +1,8 @@
-import { Flame, Lock, MessageSquare, Phone, RefreshCw, Sparkles } from 'lucide-react';
+import { Flame, Lock, MessageSquare, Phone, RefreshCw } from 'lucide-react';
 import type { ParsedSchedule } from '../types/schedule';
 
 interface HeaderBarProps {
   schedule: ParsedSchedule;
-  isDemoMode: boolean;
   isRefreshing: boolean;
   onRefresh: () => void;
   onLock: () => void;
@@ -31,7 +30,6 @@ function sanitizePhoneHref(phone: string): string {
 
 export function HeaderBar({
   schedule,
-  isDemoMode,
   isRefreshing,
   onRefresh,
   onLock,
@@ -41,26 +39,6 @@ export function HeaderBar({
   return (
     <header className="bg-white border-b border-stone-200/90">
       <div className="h-1.5 bg-gradient-to-r from-[#d94e34] via-[#e87042] to-[#f59e0b]" />
-
-      {isDemoMode && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 font-medium">
-              <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-              <span>
-                Demo Preview Mode — displaying synthetic sample data (no real roster or phone numbers).
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={onLock}
-              className="font-semibold underline underline-offset-2 hover:text-amber-950 cursor-pointer"
-            >
-              Return to Passcode Screen
-            </button>
-          </div>
-        </div>
-      )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -80,7 +58,7 @@ export function HeaderBar({
               </div>
               <p className="text-xs text-stone-500 mt-1 tabular-nums">
                 Synced {formatSyncedTime(schedule.updatedAt, schedule.timeZone)} (HST) •{' '}
-                {schedule.matches.length} weeks • {schedule.players.length} players
+                {schedule.matches.length} weeks • {schedule.players.length} players • 3 Mixed Courts (≤ 7.0)
               </p>
             </div>
           </div>

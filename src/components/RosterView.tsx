@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { CheckCircle2, Users, XCircle } from 'lucide-react';
+import { CheckCircle2, Scale, Users, XCircle } from 'lucide-react';
 import type { ParsedSchedule, PlayerRow } from '../types/schedule';
+import {
+  formatRating,
+  getTeamRatingBreakdown,
+  inferMaxCombinedRating,
+} from '../lib/mixedDoubles';
 
 interface RosterViewProps {
   schedule: ParsedSchedule;
@@ -30,6 +35,9 @@ export function RosterView({
 
   const women = schedule.players.filter((p) => p.group === 'women' && filterFn(p));
   const men = schedule.players.filter((p) => p.group === 'men' && filterFn(p));
+  const maxCombined = inferMaxCombinedRating(schedule.title);
+  const breakdown = getTeamRatingBreakdown(schedule.players, maxCombined);
+  const limitLabel = formatRating(maxCombined);
 
   return (
     <div className="space-y-5">
@@ -66,6 +74,80 @@ export function RosterView({
             />
           </div>
         </div>
+      </div>
+
+      {/* 3-Line Mixed Doubles Pairing Rules & Rating Breakdown */}
+      <div className="rounded-2xl bg-white border border-stone-200/90 p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Scale className="h-4 w-4 text-[#c84b31]" />
+            <h2 className="text-sm font-extrabold text-stone-900">
+              3-Line {limitLabel} Mixed Doubles Pairing Guide
+            </h2>
+          </div>
+          <span className="text-xs font-semibold text-stone-500">
+            Each match = 3 courts (1 Woman + 1 Man, combined NTRP ≤ {limitLabel})
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-xl bg-rose-50/50 border border-rose-200/70 p-3">
+            <p className="font-bold text-rose-900 mb-1.5">Women Ratings</p>
+            <div className="flex flex-wrap gap-1.5 tabular-nums">
+              {breakdown.womenByRating.map((r) => (
+                <span
+                  key={r.label}
+                  className="rounded-md bg-white border border-rose-200 px-2 py-0.5 font-semibold text-rose-900"
+                >
+                  {r.count}× {r.label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-sky-50/50 border border-sky-200/70 p-3">
+            <p className="font-bold text-sky-900 mb-1.5">Men Ratings</p>
+            <div className="flex flex-wrap gap-1.5 tabular-nums">
+              {breakdown.menByRating.map((r) => (
+                <span
+                  key={r.label}
+                  className="rounded-md bg-white border border-sky-200 px-2 py-0.5 font-semibold text-sky-900"
+                >
+                  {r.count}× {r.label}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-stone-50 border border-stone-200/80 p-3">
+            <p className="font-bold text-stone-800 mb-1.5">Legal ≤ {limitLabel} Pairs</p>
+            <div className="flex flex-wrap gap-1.5 tabular-nums">
+              {breakdown.compatibleCombos.map((c) => (
+                <span
+                  key={`${c.womanRating}-${c.manRating}`}
+                  className="rounded-md bg-white border border-stone-200 px-2 py-0.5 font-semibold text-stone-700"
+                >
+                  {formatRating(c.womanRating)}W + {formatRating(c.manRating)}M ={' '}
+                  <strong className="text-emerald-700">{formatRating(c.combined)}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {breakdown.keyConstraints.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-stone-600">
+            <span className="font-semibold text-stone-500">Key pairing rules:</span>
+            {breakdown.keyConstraints.map((rule) => (
+              <span
+                key={rule}
+                className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 font-semibold text-amber-900 tabular-nums"
+              >
+                {rule}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Filter Pills */}

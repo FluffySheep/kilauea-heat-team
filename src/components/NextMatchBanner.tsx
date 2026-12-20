@@ -9,7 +9,9 @@ import {
 } from 'lucide-react';
 import type { MatchColumn, ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
+import { analyzeMatchPairings, inferMaxCombinedRating } from '../lib/mixedDoubles';
 import { downloadMatchIcs } from '../lib/icsExport';
+import { MixedLinesBadge } from './MixedLinesPanel';
 
 interface NextMatchBannerProps {
   schedule: ParsedSchedule;
@@ -31,6 +33,8 @@ export function NextMatchBanner({
   highlightedPlayer,
 }: NextMatchBannerProps) {
   const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
+  const maxCombined = inferMaxCombinedRating(schedule.title);
+  const pairingAnalysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
   const myCell = highlightedPlayer ? highlightedPlayer.cells[match.colIndex] : null;
   const cleanOppPhone = match.oppCaptainPhone.replace(/[^\d+]/g, '');
 
@@ -143,17 +147,18 @@ export function NextMatchBanner({
             </div>
           </div>
 
-          {/* Right: Headcount + Add to Calendar */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
-            <div className="flex items-center gap-2 rounded-xl bg-white border border-stone-200 px-3.5 py-2.5 text-xs">
+          {/* Right: Headcount + 7.0 Lines + Add to Calendar */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white border border-stone-200 px-3 py-2 text-xs">
               <Users className="h-4 w-4 text-stone-400 shrink-0" />
-              <div className="flex items-center gap-2 tabular-nums">
+              <div className="flex items-center gap-1.5 tabular-nums">
                 <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 text-rose-800 px-2 py-0.5 font-semibold">
                   W {summary.womenAvailable}/{summary.womenTotal}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 text-sky-800 px-2 py-0.5 font-semibold">
                   M {summary.menAvailable}/{summary.menTotal}
                 </span>
+                {!match.isBye && <MixedLinesBadge analysis={pairingAnalysis} />}
               </div>
             </div>
 
