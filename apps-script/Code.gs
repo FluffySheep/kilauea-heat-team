@@ -16,7 +16,8 @@
 
 const SCHEDULE_SHEET_ID = 1781350520;
 const SCHEDULE_SHEET_FALLBACK_NAME = 'Schedule';
-const WAIVERS_SHEET_NAME = 'Waivers';
+const WAIVERS_SHEET_ID = 1917982769;
+const WAIVERS_SHEET_FALLBACK_NAME = 'Waivers';
 
 function doGet(e) {
   const expected = (
@@ -55,7 +56,10 @@ function doGet(e) {
   }
 
   const scheduleRange = scheduleSheet.getDataRange();
-  const waiversSheet = ss.getSheetByName(WAIVERS_SHEET_NAME);
+  const waiversSheet =
+    ss.getSheets().find(function (s) {
+      return s.getSheetId() === WAIVERS_SHEET_ID;
+    }) || ss.getSheetByName(WAIVERS_SHEET_FALLBACK_NAME);
   let waiversPayload = null;
 
   if (waiversSheet) {
