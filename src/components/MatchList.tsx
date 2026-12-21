@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { MatchupTier, ParsedSchedule, PlayerRow } from '../types/schedule';
-import { getMatchAvailabilitySummary } from '../lib/sheetParser';
+import { getAssignedLineNumber, getMatchAvailabilitySummary } from '../lib/sheetParser';
 import {
   analyzeMatchPairings,
   formatRating,
@@ -10,6 +10,32 @@ import {
 
 interface MatchListProps {
   schedule: ParsedSchedule;
+}
+
+function getAssignedCourtRowClasses(lineLabel: string): string {
+  switch (getAssignedLineNumber(lineLabel)) {
+    case 1:
+      return 'bg-emerald-50 text-emerald-950';
+    case 2:
+      return 'bg-blue-50 text-blue-950';
+    case 3:
+      return 'bg-violet-50 text-violet-950';
+    default:
+      return 'bg-stone-50';
+  }
+}
+
+function getAssignedTextClass(label: string): string {
+  switch (getAssignedLineNumber(label)) {
+    case 1:
+      return 'text-emerald-700';
+    case 2:
+      return 'text-blue-700';
+    case 3:
+      return 'text-violet-700';
+    default:
+      return 'text-emerald-700';
+  }
 }
 
 function getWinPctBadgeClasses(tier: MatchupTier | null): string {
@@ -205,7 +231,9 @@ export function MatchList({ schedule }: MatchListProps) {
                         <div
                           key={line.lineKey}
                           className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 ${
-                            line.isValid ? 'bg-stone-50' : 'bg-red-50 text-red-800'
+                            line.isValid
+                              ? getAssignedCourtRowClasses(line.lineLabel)
+                              : 'bg-red-50 text-red-800'
                           }`}
                         >
                           <span>
@@ -281,7 +309,7 @@ function CompactRosterGroup({
                   cell?.status === 'unavailable'
                     ? 'text-red-600'
                     : cell?.status === 'assigned'
-                      ? 'text-emerald-700'
+                      ? getAssignedTextClass(cell.label)
                       : cell?.status === 'tentative'
                         ? 'text-amber-700'
                         : 'text-stone-400 font-normal'

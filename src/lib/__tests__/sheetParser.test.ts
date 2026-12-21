@@ -26,6 +26,9 @@ describe('isYellowHighlight', () => {
     expect(isYellowHighlight('#f2dbdb')).toBe(false);
     expect(isYellowHighlight('#b6dde8')).toBe(false);
     expect(isYellowHighlight('#d9ead3')).toBe(false);
+    expect(isYellowHighlight('#D1FAE5')).toBe(false);
+    expect(isYellowHighlight('#DBEAFE')).toBe(false);
+    expect(isYellowHighlight('#EDE9FE')).toBe(false);
     expect(isYellowHighlight('')).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { AvailabilityCell, MatchupTier, ParsedSchedule, PlayerRow } from '../types/schedule';
-import { getMatchAvailabilitySummary } from '../lib/sheetParser';
+import { getAssignedLineNumber, getMatchAvailabilitySummary } from '../lib/sheetParser';
 
 interface ScheduleTableProps {
   schedule: ParsedSchedule;
@@ -19,6 +19,36 @@ function getWinPctBadgeClasses(tier: MatchupTier | null): string {
     default:
       return 'bg-stone-100 text-stone-700';
   }
+}
+
+function getLinePillClasses(label: string): string {
+  switch (getAssignedLineNumber(label)) {
+    case 1:
+      return 'bg-emerald-600 text-white';
+    case 2:
+      return 'bg-blue-600 text-white';
+    case 3:
+      return 'bg-violet-600 text-white';
+    default:
+      return 'bg-emerald-600 text-white';
+  }
+}
+
+function getLineCellTintClass(cell: AvailabilityCell | undefined): string {
+  if (cell?.isScheduleChange) return 'bg-[#fef08a]';
+  if (cell?.status === 'assigned') {
+    switch (getAssignedLineNumber(cell.label)) {
+      case 1:
+        return 'bg-emerald-50/70';
+      case 2:
+        return 'bg-blue-50/70';
+      case 3:
+        return 'bg-violet-50/70';
+      default:
+        return cell.isLineupHighlight ? 'bg-emerald-50' : '';
+    }
+  }
+  return cell?.isLineupHighlight ? 'bg-emerald-50' : '';
 }
 
 function renderCellContent(cell: AvailabilityCell | undefined) {
@@ -40,7 +70,9 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
     );
   }
   return (
-    <span className="inline-block rounded bg-emerald-600 text-white px-1.5 py-0.5 text-[11px] font-semibold">
+    <span
+      className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${getLinePillClasses(cell.label)}`}
+    >
       {cell.label}
     </span>
   );
@@ -304,13 +336,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                         return (
                           <td
                             key={match.colIndex}
-                            className={`px-2 py-2 text-center border-r border-stone-100 last:border-r-0 ${
-                              cell?.isScheduleChange
-                                ? 'bg-[#fef08a]'
-                                : cell?.isLineupHighlight
-                                  ? 'bg-emerald-50'
-                                  : ''
-                            }`}
+                            className={`px-2 py-2 text-center border-r border-stone-100 last:border-r-0 ${getLineCellTintClass(cell)}`}
                           >
                             {renderCellContent(cell)}
                           </td>

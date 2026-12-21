@@ -147,6 +147,16 @@ export function parseWaiverAndName(raw: string): {
   return { name, waiverStatus };
 }
 
+export function getAssignedLineNumber(label: string): 1 | 2 | 3 | null {
+  const trimmed = (label || '').trim();
+  if (!trimmed) return null;
+  const match =
+    trimmed.match(/\b(?:line|court)\s*([123])\b/i) ?? trimmed.match(/^#?([123])d?$/i);
+  if (!match) return null;
+  const n = Number(match[1]);
+  return n === 1 || n === 2 || n === 3 ? n : null;
+}
+
 export function classifyAvailabilityCell(
   rawValue: string,
   bgHex: string

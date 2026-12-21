@@ -31,6 +31,9 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getByText('Opp. Captain')).toBeInTheDocument();
     expect(screen.getAllByText('Avery Grant').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: '808-555-0141' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Line 1')[0]).toHaveClass('bg-emerald-600');
+    expect(screen.getAllByText('Line 2')[0]).toHaveClass('bg-blue-600');
+    expect(screen.getAllByText('Line 3')[0]).toHaveClass('bg-violet-600');
     expect(screen.getByText('X = Not available')).toBeInTheDocument();
     expect(screen.getByText('Yellow = Schedule change')).toBeInTheDocument();
   });
