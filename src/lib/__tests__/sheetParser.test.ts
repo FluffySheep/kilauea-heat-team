@@ -4,6 +4,7 @@ import {
   getMatchAvailabilitySummary,
   isGreenHighlight,
   isYellowHighlight,
+  parseLineWinPcts,
   parseMatchupsSheet,
   parseOppCaptainCell,
   parseSchedulePayload,
@@ -102,6 +103,17 @@ describe('parseOppCaptainCell', () => {
   });
 });
 
+describe('parseLineWinPcts', () => {
+  it('parses per-line win % strings across newlines and handles empty inputs', () => {
+    expect(parseLineWinPcts('L1: 55%\nL2: 45%\nL3: 90%*')).toEqual([
+      { lineNumber: 1, label: '55%', winPct: 55, tier: 'favorite' },
+      { lineNumber: 2, label: '45%', winPct: 45, tier: 'toss-up' },
+      { lineNumber: 3, label: '90%*', winPct: 90, tier: 'strong-favorite' },
+    ]);
+    expect(parseLineWinPcts('')).toEqual([]);
+  });
+});
+
 describe('parseSchedulePayload', () => {
   it('parses the 21x17 schedule structure including yellow schedule changes, groups, and legend', () => {
     const parsed = parseSchedulePayload(
@@ -126,6 +138,11 @@ describe('parseSchedulePayload', () => {
       winPct: 42,
       winPctLabel: '42%',
       matchupTier: 'underdog',
+      lineWinPcts: [
+        { lineNumber: 1, label: '55%', winPct: 55, tier: 'favorite' },
+        { lineNumber: 2, label: '45%', winPct: 45, tier: 'toss-up' },
+        { lineNumber: 3, label: '54%', winPct: 54, tier: 'favorite' },
+      ],
       isNext: true,
       isPast: false,
       hasScheduleChange: false,
@@ -140,6 +157,7 @@ describe('parseSchedulePayload', () => {
       isBye: true,
       winPct: null,
       winPctLabel: '',
+      lineWinPcts: [],
     });
 
     // Roster split: 5 women, 6 men

@@ -14,7 +14,7 @@ export const TEST_SCHEDULE_PAYLOAD: RawSheetPayload = {
   timeZone: 'Pacific/Honolulu',
   sheetName: 'Schedule',
   rows: [
-    ['Sample 7.0 Mixed 18+ 2027', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    ['Sample 7.0 Mixed 18+ 2027', '', 'Line Win%', 'L1: 55%\nL2: 45%\nL3: 54%', 'L1: 36%\nL2: 17%\nL3: 32%', 'L1: 49%\nL2: 46%\nL3: 90%*', '', 'L1: 53%\nL2: 42%\nL3: 55%', 'L1: 21%\nL2: 51%\nL3: 50%', 'L1: 56%\nL2: 55%\nL3: 54%', '', '', '', '', '', '', ''],
     ['Captain', 'Alex Rivera', 'Date', '3-Jan', '10-Jan', '17-Jan', '24-Jan', '31-Jan', '7-Feb', '14-Feb', '21-Feb', '28-Feb', '7-Mar', '14-Mar', '21-Mar', '28-Mar', '4-Apr'],
     ['Cell #', '808-555-0100', 'Time', '9:00 AM', '11:30 AM', '9:00 AM', '', '1:00 PM', '9:00 AM', '10:30 AM', '9:00 AM', '1:00 PM', '9:00 AM', '10:30 AM', '9:00 AM', '11:00 AM', '9:00 AM'],
     ['', '', 'Vs Team', 'Team Alpha', 'Team Beta', 'Team Gamma', 'BYE', 'Team Delta', 'Team Echo', 'Team Foxtrot', 'Team Alpha', 'Team Beta', 'Team Gamma', 'Team Delta', 'Team Echo', 'Team Foxtrot', 'Playoffs'],

@@ -78,6 +78,17 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
   );
 }
 
+function getLineTagColorClass(lineNumber: 1 | 2 | 3): string {
+  switch (lineNumber) {
+    case 1:
+      return 'text-emerald-700';
+    case 2:
+      return 'text-blue-700';
+    case 3:
+      return 'text-violet-700';
+  }
+}
+
 export function ScheduleTable({ schedule }: ScheduleTableProps) {
   const women = schedule.players.filter((p) => p.group === 'women');
   const men = schedule.players.filter((p) => p.group === 'men');
@@ -91,7 +102,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
     sections.push({ label: `Roster (${other.length})`, headerClass: 'bg-stone-100 text-stone-800', players: other });
   }
 
-  const hasAnyWinPct = schedule.matches.some((m) => Boolean(m.winPctLabel || m.seedWinLabel));
+  const hasAnyLineWinPct = schedule.matches.some((m) => m.lineWinPcts.length > 0);
   const hasAnyOppCaptain = schedule.matches.some((m) =>
     Boolean(m.oppCaptainName || m.oppCaptainPhone)
   );
@@ -178,19 +189,18 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 ))}
               </tr>
 
-              {/* Win % (from Team Matchups / Row 1) */}
-              {hasAnyWinPct && (
+              {/* Line Win % (per-line favorability from Row 1) */}
+              {hasAnyLineWinPct && (
                 <tr className="border-b border-stone-100 bg-white">
                   <th
                     colSpan={2}
-                    title="Estimated team win chance & opponent seed from Team Matchups"
+                    title="Estimated favorability win % per line (Line 1, Line 2, Line 3)"
                     className="sticky left-0 z-20 bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r border-stone-200 sticky-col-shadow"
                   >
-                    Win %
+                    Line Win %
                   </th>
                   {schedule.matches.map((match) => {
-                    const displayLabel = match.winPctLabel || match.seedWinLabel;
-                    if (match.isBye || !displayLabel) {
+                    if (match.isBye || match.lineWinPcts.length === 0) {
                       return (
                         <td
                           key={match.colIndex}
@@ -203,19 +213,27 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                     return (
                       <td
                         key={match.colIndex}
-                        title={match.seedWinLabel || match.winPctLabel}
-                        className="px-2 py-1.5 text-center tabular-nums border-r border-stone-100 last:border-r-0"
+                        className="px-1.5 py-1.5 text-center tabular-nums border-r border-stone-100 last:border-r-0"
                       >
-                        <span
-                          className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${getWinPctBadgeClasses(match.matchupTier)}`}
-                        >
-                          {displayLabel}
-                        </span>
-                        {match.winPctLabel && match.powerRankLabel && (
-                          <div className="text-[10px] text-stone-500 mt-0.5 leading-tight">
-                            {match.powerRankLabel}
-                          </div>
-                        )}
+                        <div className="space-y-0.5">
+                          {match.lineWinPcts.map((lw) => (
+                            <div
+                              key={lw.lineNumber}
+                              className="flex items-center justify-center gap-1 text-[10px] leading-tight"
+                            >
+                              <span
+                                className={`font-bold ${getLineTagColorClass(lw.lineNumber)}`}
+                              >
+                                L{lw.lineNumber}
+                              </span>
+                              <span
+                                className={`rounded px-1 py-0.25 font-bold ${getWinPctBadgeClasses(lw.tier)}`}
+                              >
+                                {lw.label}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </td>
                     );
                   })}
@@ -333,9 +351,19 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                       </td>
                       {schedule.matches.map((match) => {
                         const cell = player.cells[match.colIndex];
+                        const lineNum =
+                          cell?.status === 'assigned' ? getAssignedLineNumber(cell.label) : null;
+                        const linePct =
+                          lineNum !== null
+                            ? match.lineWinPcts.find((lw) => lw.lineNumber === lineNum)
+                            : undefined;
+                        const cellTitle = linePct
+                          ? `${cell?.label} · ${linePct.label} win chance`
+                          : undefined;
                         return (
                           <td
                             key={match.colIndex}
+                            title={cellTitle}
                             className={`px-2 py-2 text-center border-r border-stone-100 last:border-r-0 ${getLineCellTintClass(cell)}`}
                           >
                             {renderCellContent(cell)}

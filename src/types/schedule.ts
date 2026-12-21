@@ -67,6 +67,13 @@ export interface WaiverEntry {
   notes: string;
 }
 
+export interface LineWinPct {
+  lineNumber: 1 | 2 | 3;
+  label: string;
+  winPct: number | null;
+  tier: MatchupTier | null;
+}
+
 export interface MatchColumn {
   colIndex: number;
   dateLabel: string;
@@ -82,6 +89,7 @@ export interface MatchColumn {
   winPct: number | null;
   winPctLabel: string;
   matchupTier: MatchupTier | null;
+  lineWinPcts: LineWinPct[];
   hasScheduleChange: boolean;
   changedFields: string[];
   cellBackgrounds: {

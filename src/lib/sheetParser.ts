@@ -2,6 +2,7 @@ import type {
   AvailabilityCell,
   AvailabilityStatus,
   LegendItem,
+  LineWinPct,
   MatchColumn,
   MatchupTier,
   ParsedMatchups,
@@ -690,6 +691,37 @@ function findMatchingMatchup(
   );
 }
 
+function inferLineTier(pct: number): MatchupTier {
+  if (pct >= 60) return 'strong-favorite';
+  if (pct >= 53) return 'favorite';
+  if (pct >= 45) return 'toss-up';
+  return 'underdog';
+}
+
+export function parseLineWinPcts(raw: string): LineWinPct[] {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return [];
+
+  const results: LineWinPct[] = [];
+  const regex = /(?:line|l)\s*([123])\s*[:\-]?\s*(\d+(?:\.\d+)?%\*?)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(trimmed)) !== null) {
+    const lineNum = Number(match[1]);
+    if (lineNum !== 1 && lineNum !== 2 && lineNum !== 3) continue;
+    const label = match[2].trim();
+    const numMatch = label.match(/(\d+(?:\.\d+)?)/);
+    const pct = numMatch ? Number.parseFloat(numMatch[1]) : null;
+    results.push({
+      lineNumber: lineNum,
+      label,
+      winPct: pct !== null && !Number.isNaN(pct) ? pct : null,
+      tier: pct !== null && !Number.isNaN(pct) ? inferLineTier(pct) : null,
+    });
+  }
+
+  return results.sort((a, b) => a.lineNumber - b.lineNumber);
+}
+
 function inferTierFromWinPct(pct: number): MatchupTier {
   if (pct >= 70) return 'strong-favorite';
   if (pct >= 56) return 'favorite';
@@ -852,6 +884,7 @@ export function parseSchedulePayload(
       winPct: null,
       winPctLabel: '',
       matchupTier: null,
+      lineWinPcts: isBye ? [] : parseLineWinPcts(row0Val),
       hasScheduleChange: changedFields.length > 0,
       changedFields,
       cellBackgrounds: {
