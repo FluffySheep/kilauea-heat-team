@@ -633,6 +633,60 @@ export function parseMatchupsSheet(
   };
 }
 
+const PHONE_REGEX = /(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/;
+
+export function parseOppCaptainCell(raw: string): { name: string; phone: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { name: '', phone: '' };
+  }
+
+  const phoneMatch = trimmed.match(PHONE_REGEX);
+  const phone = phoneMatch ? phoneMatch[0].trim() : '';
+
+  const withoutPhone = phone ? trimmed.replace(phoneMatch![0], ' ') : trimmed;
+  const name = withoutPhone
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s·•|\-:.,/()]+|[\s·•|\-:.,/()]+$/g, '')
+    .trim();
+
+  return { name, phone };
+}
+
+function normalizeTeamName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function findMatchingMatchup(
+  vsTeam: string,
+  entries: TeamMatchupEntry[]
+): TeamMatchupEntry | null {
+  const vs = normalizeTeamName(vsTeam);
+  if (!vs) return null;
+
+  const exact = entries.find((entry) => normalizeTeamName(entry.opponent) === vs);
+  if (exact) return exact;
+
+  return (
+    entries.find((entry) => {
+      const target = normalizeTeamName(entry.opponent);
+      return Boolean(target && (vs.includes(target) || target.includes(vs)));
+    }) ?? null
+  );
+}
+
+function inferTierFromWinPct(pct: number): MatchupTier {
+  if (pct >= 70) return 'strong-favorite';
+  if (pct >= 56) return 'favorite';
+  if (pct >= 45) return 'toss-up';
+  return 'underdog';
+}
+
 export function parseSchedulePayload(
   payload: RawSheetPayload,
   now: Date = new Date()
@@ -677,12 +731,17 @@ export function parseSchedulePayload(
     }
     if (
       (colB.includes('opp') || colC.includes('opp')) &&
-      (colB.includes('phone') || colB.includes('cpt') || colC.includes('phone')) &&
+      (colB.includes('phone') ||
+        colB.includes('cpt') ||
+        colB.includes('captain') ||
+        colC.includes('phone') ||
+        colC.includes('cpt') ||
+        colC.includes('captain')) &&
       oppPhoneRowIdx === -1
     ) {
       oppPhoneRowIdx = r;
     }
-    if (colC === 'location' && locationRowIdx === -1) {
+    if (colC.includes('location') && locationRowIdx === -1) {
       locationRowIdx = r;
     }
     if ((colA === 'rank' || colB.includes('waiver') || colB.includes('name')) && headerRowIdx === -1) {
@@ -707,6 +766,14 @@ export function parseSchedulePayload(
     rows[locationRowIdx]?.length || 0
   );
 
+  const row0ColC = getCell(rows, 0, 2).trim().toLowerCase();
+  const row0HasSeedWin =
+    row0ColC.includes('win') ||
+    row0ColC.includes('seed') ||
+    Array.from({ length: Math.max(0, maxCols - matchColStart) }, (_, i) =>
+      getCell(rows, 0, matchColStart + i).trim()
+    ).some((val) => /\d+(?:\.\d+)?\s*%/.test(val));
+
   const todayIso = getTodayIsoInTimeZone(timeZone, now);
   const matches: MatchColumn[] = [];
   let runningYear = seasonYear;
@@ -716,11 +783,14 @@ export function parseSchedulePayload(
     const dateLabel = getCell(rows, dateRowIdx, c).trim();
     const time = getCell(rows, timeRowIdx, c).trim();
     const vsTeam = getCell(rows, vsTeamRowIdx, c).trim();
-    const oppCaptainPhone = getCell(rows, oppPhoneRowIdx, c).trim();
+    const oppCaptainRaw = getCell(rows, oppPhoneRowIdx, c).trim();
+    const { name: oppCaptainName, phone: oppCaptainPhone } = parseOppCaptainCell(oppCaptainRaw);
     const location = getCell(rows, locationRowIdx, c).trim();
+    const row0Val = row0HasSeedWin ? getCell(rows, 0, c).trim() : '';
+    const seedWinLabel = /\d+(?:\.\d+)?\s*%/.test(row0Val) ? row0Val : '';
 
     // Stop or skip completely empty trailing columns
-    if (!dateLabel && !time && !vsTeam && !location && !oppCaptainPhone) {
+    if (!dateLabel && !time && !vsTeam && !location && !oppCaptainRaw) {
       continue;
     }
 
@@ -764,8 +834,14 @@ export function parseSchedulePayload(
       weekdayLabel,
       time,
       vsTeam,
+      oppCaptainName,
       oppCaptainPhone,
       location,
+      seedWinLabel,
+      powerRankLabel: '',
+      winPct: null,
+      winPctLabel: '',
+      matchupTier: null,
       hasScheduleChange: changedFields.length > 0,
       changedFields,
       cellBackgrounds: {
@@ -879,6 +955,39 @@ export function parseSchedulePayload(
 
   const { entries: waivers, hasWaiversSheet } = parseWaiversSheet(payload.waivers, players);
   const { matchups, hasMatchupsSheet } = parseMatchupsSheet(payload.matchups);
+
+  const matchupEntries = matchups?.entries ?? [];
+  for (const match of matches) {
+    if (match.isBye) continue;
+
+    const matched = matchupEntries.length > 0 ? findMatchingMatchup(match.vsTeam, matchupEntries) : null;
+    if (matched) {
+      match.powerRankLabel = matched.powerRankLabel;
+      match.winPct = matched.winPct;
+      match.winPctLabel = matched.winPctLabel;
+      match.matchupTier = matched.tier;
+      if (!match.seedWinLabel) {
+        match.seedWinLabel = [matched.powerRankLabel, matched.winPctLabel].filter(Boolean).join(' · ');
+      }
+      continue;
+    }
+
+    if (match.seedWinLabel) {
+      const pctMatch = match.seedWinLabel.match(/(\d+(?:\.\d+)?)\s*%/);
+      if (pctMatch) {
+        const pct = Number.parseFloat(pctMatch[1]);
+        if (!Number.isNaN(pct)) {
+          match.winPct = pct;
+          match.winPctLabel = `${Math.round(pct)}%`;
+          match.matchupTier = inferTierFromWinPct(pct);
+        }
+      }
+      const rankPart = match.seedWinLabel.split('·')[0]?.trim() ?? '';
+      if (rankPart.startsWith('#')) {
+        match.powerRankLabel = rankPart;
+      }
+    }
+  }
 
   return {
     title,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { ParsedSchedule, PlayerRow } from '../types/schedule';
+import type { MatchupTier, ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
 import {
   analyzeMatchPairings,
@@ -10,6 +10,21 @@ import {
 
 interface MatchListProps {
   schedule: ParsedSchedule;
+}
+
+function getWinPctBadgeClasses(tier: MatchupTier | null): string {
+  switch (tier) {
+    case 'strong-favorite':
+      return 'bg-emerald-100 text-emerald-900';
+    case 'favorite':
+      return 'bg-emerald-50 text-emerald-800';
+    case 'toss-up':
+      return 'bg-amber-50 text-amber-900';
+    case 'underdog':
+      return 'bg-red-50 text-red-800';
+    default:
+      return 'bg-stone-100 text-stone-700';
+  }
 }
 
 export function MatchList({ schedule }: MatchListProps) {
@@ -122,15 +137,24 @@ export function MatchList({ schedule }: MatchListProps) {
                   >
                     {match.location || 'Location TBD'}
                   </span>
-                  {match.oppCaptainPhone && (
+                  {(match.oppCaptainName || match.oppCaptainPhone) && (
                     <>
                       <span className="text-stone-300">·</span>
-                      <a
-                        href={`tel:${match.oppCaptainPhone.replace(/[^\d+]/g, '')}`}
-                        className="text-stone-700 hover:text-[#c84b31] hover:underline"
-                      >
-                        Opp. Cpt: {match.oppCaptainPhone}
-                      </a>
+                      <span className="text-stone-700">
+                        Opp. Cpt:{' '}
+                        {match.oppCaptainName && (
+                          <span className="font-medium">{match.oppCaptainName}</span>
+                        )}
+                        {match.oppCaptainName && match.oppCaptainPhone && ' · '}
+                        {match.oppCaptainPhone && (
+                          <a
+                            href={`tel:${match.oppCaptainPhone.replace(/[^\d+]/g, '')}`}
+                            className="hover:text-[#c84b31] hover:underline"
+                          >
+                            {match.oppCaptainPhone}
+                          </a>
+                        )}
+                      </span>
                     </>
                   )}
                 </div>
@@ -144,6 +168,15 @@ export function MatchList({ schedule }: MatchListProps) {
                 <span className="rounded bg-sky-50 text-sky-800 px-2 py-0.5 font-semibold">
                   M {summary.menAvailable}/{summary.menTotal}
                 </span>
+                {!match.isBye && match.winPctLabel && (
+                  <span
+                    className={`rounded px-2 py-0.5 font-semibold ${getWinPctBadgeClasses(match.matchupTier)}`}
+                  >
+                    {match.powerRankLabel
+                      ? `${match.winPctLabel} win · ${match.powerRankLabel}`
+                      : `${match.winPctLabel} win`}
+                  </span>
+                )}
                 {!match.isBye && (
                   <span
                     className={`rounded px-2 py-0.5 font-semibold ${

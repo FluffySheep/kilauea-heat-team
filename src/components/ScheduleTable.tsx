@@ -1,14 +1,24 @@
 import { Fragment } from 'react';
-import type { AvailabilityCell, ParsedSchedule, PlayerRow } from '../types/schedule';
+import type { AvailabilityCell, MatchupTier, ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getMatchAvailabilitySummary } from '../lib/sheetParser';
-import {
-  analyzeMatchPairings,
-  formatRating,
-  inferMaxCombinedRating,
-} from '../lib/mixedDoubles';
 
 interface ScheduleTableProps {
   schedule: ParsedSchedule;
+}
+
+function getWinPctBadgeClasses(tier: MatchupTier | null): string {
+  switch (tier) {
+    case 'strong-favorite':
+      return 'bg-emerald-100 text-emerald-900';
+    case 'favorite':
+      return 'bg-emerald-50 text-emerald-800';
+    case 'toss-up':
+      return 'bg-amber-50 text-amber-900';
+    case 'underdog':
+      return 'bg-red-50 text-red-800';
+    default:
+      return 'bg-stone-100 text-stone-700';
+  }
 }
 
 function renderCellContent(cell: AvailabilityCell | undefined) {
@@ -49,9 +59,10 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
     sections.push({ label: `Roster (${other.length})`, headerClass: 'bg-stone-100 text-stone-800', players: other });
   }
 
-  const hasAnyOppPhone = schedule.matches.some((m) => Boolean(m.oppCaptainPhone));
-  const maxCombined = inferMaxCombinedRating(schedule.title);
-  const limitLabel = formatRating(maxCombined);
+  const hasAnyWinPct = schedule.matches.some((m) => Boolean(m.winPctLabel || m.seedWinLabel));
+  const hasAnyOppCaptain = schedule.matches.some((m) =>
+    Boolean(m.oppCaptainName || m.oppCaptainPhone)
+  );
 
   return (
     <div className="space-y-3 print:space-y-2">
@@ -135,14 +146,58 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 ))}
               </tr>
 
-              {/* Opp. Cpt Phone # (only if present) */}
-              {hasAnyOppPhone && (
+              {/* Win % (from Team Matchups / Row 1) */}
+              {hasAnyWinPct && (
+                <tr className="border-b border-stone-100 bg-white">
+                  <th
+                    colSpan={2}
+                    title="Estimated team win chance & opponent seed from Team Matchups"
+                    className="sticky left-0 z-20 bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r border-stone-200 sticky-col-shadow"
+                  >
+                    Win %
+                  </th>
+                  {schedule.matches.map((match) => {
+                    const displayLabel = match.winPctLabel || match.seedWinLabel;
+                    if (match.isBye || !displayLabel) {
+                      return (
+                        <td
+                          key={match.colIndex}
+                          className="px-2 py-1.5 text-center text-[11px] text-stone-400 border-r border-stone-100 last:border-r-0"
+                        >
+                          —
+                        </td>
+                      );
+                    }
+                    return (
+                      <td
+                        key={match.colIndex}
+                        title={match.seedWinLabel || match.winPctLabel}
+                        className="px-2 py-1.5 text-center tabular-nums border-r border-stone-100 last:border-r-0"
+                      >
+                        <span
+                          className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${getWinPctBadgeClasses(match.matchupTier)}`}
+                        >
+                          {displayLabel}
+                        </span>
+                        {match.winPctLabel && match.powerRankLabel && (
+                          <div className="text-[10px] text-stone-500 mt-0.5 leading-tight">
+                            {match.powerRankLabel}
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              )}
+
+              {/* Opp. Captain (only if present) */}
+              {hasAnyOppCaptain && (
                 <tr className="border-b border-stone-100 bg-white">
                   <th
                     colSpan={2}
                     className="sticky left-0 z-20 bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r border-stone-200 sticky-col-shadow"
                   >
-                    Opp. Cpt #
+                    Opp. Captain
                   </th>
                   {schedule.matches.map((match) => (
                     <td
@@ -153,13 +208,25 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                           : 'text-stone-600'
                       }`}
                     >
-                      {match.oppCaptainPhone ? (
-                        <a
-                          href={`tel:${match.oppCaptainPhone.replace(/[^\d+]/g, '')}`}
-                          className="hover:text-[#c84b31] hover:underline"
-                        >
-                          {match.oppCaptainPhone}
-                        </a>
+                      {match.oppCaptainName || match.oppCaptainPhone ? (
+                        <div className="leading-tight">
+                          {match.oppCaptainName && (
+                            <div
+                              title={match.oppCaptainName}
+                              className="font-medium text-stone-700 max-w-[108px] print:max-w-none print:whitespace-normal mx-auto truncate"
+                            >
+                              {match.oppCaptainName}
+                            </div>
+                          )}
+                          {match.oppCaptainPhone && (
+                            <a
+                              href={`tel:${match.oppCaptainPhone.replace(/[^\d+]/g, '')}`}
+                              className="block hover:text-[#c84b31] hover:underline"
+                            >
+                              {match.oppCaptainPhone}
+                            </a>
+                          )}
+                        </div>
                       ) : (
                         '—'
                       )}
@@ -191,67 +258,6 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                     </div>
                   </td>
                 ))}
-              </tr>
-
-              {/* 3 Mixed Doubles Lines (<= 7.0) Check */}
-              <tr className="border-b border-stone-200 bg-stone-50/70">
-                <th
-                  colSpan={2}
-                  className="sticky left-0 z-20 bg-stone-50 px-3 py-1.5 text-right font-semibold text-stone-500 text-[11px] border-r border-stone-200 sticky-col-shadow"
-                  title={`3 mixed doubles courts (1W + 1M, combined NTRP ≤ ${limitLabel})`}
-                >
-                  ≤ {limitLabel} Lines
-                </th>
-                {schedule.matches.map((match) => {
-                  if (match.isBye) {
-                    return (
-                      <td
-                        key={match.colIndex}
-                        className="px-2 py-1.5 text-center text-[11px] text-stone-400 border-r border-stone-100 last:border-r-0"
-                      >
-                        BYE
-                      </td>
-                    );
-                  }
-                  const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
-                  const hasIssue = analysis.hasAssignedLineup
-                    ? analysis.assignedHasErrors
-                    : !analysis.canFieldFullMatch;
-                  const label = analysis.hasAssignedLineup
-                    ? analysis.assignedHasErrors
-                      ? 'Over/Err'
-                      : `${analysis.assignedValidCount}/${analysis.requiredLines}`
-                    : `${Math.min(analysis.maxLegalLines, analysis.requiredLines)}/${analysis.requiredLines}`;
-
-                  const tooltip = analysis.hasAssignedLineup
-                    ? analysis.assignedLines
-                        .map((l) =>
-                          l.issue
-                            ? `${l.lineLabel}: ${l.issue}`
-                            : `${l.lineLabel}: ${l.women[0]?.name} + ${l.men[0]?.name} (${l.combinedRating?.toFixed(1)})`
-                        )
-                        .join('\n')
-                    : analysis.shortfallReason ||
-                      `Ready: ${analysis.maxLegalLines} legal ≤ ${limitLabel} mixed pairs possible`;
-
-                  return (
-                    <td
-                      key={match.colIndex}
-                      title={tooltip}
-                      className="px-2 py-1.5 text-center tabular-nums border-r border-stone-100 last:border-r-0"
-                    >
-                      <span
-                        className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-bold ${
-                          hasIssue
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-emerald-50 text-emerald-700'
-                        }`}
-                      >
-                        {label}
-                      </span>
-                    </td>
-                  );
-                })}
               </tr>
             </thead>
 
@@ -329,7 +335,6 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
             <span>{item.text}</span>
           </span>
         ))}
-        <span>3 mixed courts (1W + 1M, combined ≤ {limitLabel})</span>
       </div>
     </div>
   );

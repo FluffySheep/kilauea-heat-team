@@ -18,7 +18,7 @@ export const TEST_SCHEDULE_PAYLOAD: RawSheetPayload = {
     ['Captain', 'Alex Rivera', 'Date', '3-Jan', '10-Jan', '17-Jan', '24-Jan', '31-Jan', '7-Feb', '14-Feb', '21-Feb', '28-Feb', '7-Mar', '14-Mar', '21-Mar', '28-Mar', '4-Apr'],
     ['Cell #', '808-555-0100', 'Time', '9:00 AM', '11:30 AM', '9:00 AM', '', '1:00 PM', '9:00 AM', '10:30 AM', '9:00 AM', '1:00 PM', '9:00 AM', '10:30 AM', '9:00 AM', '11:00 AM', '9:00 AM'],
     ['', '', 'Vs Team', 'Team Alpha', 'Team Beta', 'Team Gamma', 'BYE', 'Team Delta', 'Team Echo', 'Team Foxtrot', 'Team Alpha', 'Team Beta', 'Team Gamma', 'Team Delta', 'Team Echo', 'Team Foxtrot', 'Playoffs'],
-    ['', 'Opp. Cpt Phone #', '', '808-555-0141', '808-555-0142', '808-555-0143', '', '808-555-0145', '808-555-0146', '808-555-0147', '808-555-0141', '808-555-0142', '808-555-0143', '808-555-0145', '808-555-0146', '808-555-0147', ''],
+    ['', 'Opp. Captain', '', 'Avery Grant\n808-555-0141', 'Chris Bell\n808-555-0142', 'Casey Lin\n808-555-0143', '', 'Jordan Ellis\n808-555-0145', 'Morgan Hayes\n808-555-0146', 'Pat Kim\n808-555-0147', 'Avery Grant\n808-555-0141', 'Chris Bell\n808-555-0142', 'Casey Lin\n808-555-0143', 'Jordan Ellis\n808-555-0145', 'Morgan Hayes\n808-555-0146', 'Pat Kim\n808-555-0147', ''],
     ['Rank', 'Name', 'Location', 'Park A', 'Manoa Valley Courts', 'Park C', '', 'Park A', 'Park D', 'Park E', 'Park E', 'Park A', 'Park A', 'Park F', 'Park A', 'Park A', 'TBD'],
     // Women (3.5, 3.0, 3.0, 3.5, 3.5)
     ['3.5', 'Maya Tanaka', '', 'Line 1', 'X', '', '', '', '', 'X', '', '', '', '', '', '', ''],

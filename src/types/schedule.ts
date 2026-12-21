@@ -74,8 +74,14 @@ export interface MatchColumn {
   weekdayLabel: string;
   time: string;
   vsTeam: string;
+  oppCaptainName: string;
   oppCaptainPhone: string;
   location: string;
+  seedWinLabel: string;
+  powerRankLabel: string;
+  winPct: number | null;
+  winPctLabel: string;
+  matchupTier: MatchupTier | null;
   hasScheduleChange: boolean;
   changedFields: string[];
   cellBackgrounds: {

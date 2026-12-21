@@ -16,21 +16,31 @@ describe('Simplified schedule & waivers views', () => {
     new Date('2026-12-19T20:00:00Z')
   );
 
-  it('renders ScheduleTable with clean Name column (no waiver icons), <= 7.0 Lines row, and legend', () => {
+  it('renders ScheduleTable with clean Name column (no waiver icons), Win %, Opp. Captain, no <= 7.0 Lines row, and legend', () => {
     const { container } = render(<ScheduleTable schedule={schedule} />);
     expect(container.querySelector('.print-schedule-table')).toBeInTheDocument();
     expect(screen.getByText('Name')).toBeInTheDocument();
     expect(screen.queryByText(/waiver/i)).not.toBeInTheDocument();
     expect(screen.getByText('Women (5)')).toBeInTheDocument();
     expect(screen.getByText('Men (6)')).toBeInTheDocument();
-    expect(screen.getByText('≤ 7.0 Lines')).toBeInTheDocument();
+    expect(screen.queryByText('≤ 7.0 Lines')).not.toBeInTheDocument();
+    expect(screen.getByText('Win %')).toBeInTheDocument();
+    expect(screen.getAllByText('42%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('64%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('49%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('81%').length).toBeGreaterThan(0);
+    expect(screen.getByText('Opp. Captain')).toBeInTheDocument();
+    expect(screen.getAllByText('Avery Grant').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: '808-555-0141' }).length).toBeGreaterThan(0);
     expect(screen.getByText('X = Not available')).toBeInTheDocument();
     expect(screen.getByText('Yellow = Schedule change')).toBeInTheDocument();
   });
 
-  it('renders MatchList with Schedule Change tag and <= 7.0 line count', () => {
+  it('renders MatchList with Schedule Change tag, opposing captain name, win %, and <= 7.0 line count', () => {
     render(<MatchList schedule={schedule} />);
     expect(screen.getByText('Schedule Change')).toBeInTheDocument();
+    expect(screen.getAllByText('Avery Grant').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('42% win · #1').length).toBeGreaterThan(0);
     expect(screen.getAllByText('3/3 lines set').length).toBeGreaterThan(0);
     expect(screen.getByText('1/3 lines ≤ 7.0')).toBeInTheDocument();
   });

@@ -5,6 +5,7 @@ import {
   isGreenHighlight,
   isYellowHighlight,
   parseMatchupsSheet,
+  parseOppCaptainCell,
   parseSchedulePayload,
   parseSuggestedLineup,
   parseWaiverAndName,
@@ -73,6 +74,31 @@ describe('classifyAvailabilityCell', () => {
   });
 });
 
+describe('parseOppCaptainCell', () => {
+  it('splits opposing captain name and phone across formats', () => {
+    expect(parseOppCaptainCell('Avery L Grant\n808-555-0141')).toEqual({
+      name: 'Avery L Grant',
+      phone: '808-555-0141',
+    });
+    expect(parseOppCaptainCell('Avery L Grant · 808-555-0141')).toEqual({
+      name: 'Avery L Grant',
+      phone: '808-555-0141',
+    });
+    expect(parseOppCaptainCell('808-555-0141')).toEqual({
+      name: '',
+      phone: '808-555-0141',
+    });
+    expect(parseOppCaptainCell('Avery L Grant')).toEqual({
+      name: 'Avery L Grant',
+      phone: '',
+    });
+    expect(parseOppCaptainCell('')).toEqual({
+      name: '',
+      phone: '',
+    });
+  });
+});
+
 describe('parseSchedulePayload', () => {
   it('parses the 21x17 schedule structure including yellow schedule changes, groups, and legend', () => {
     const parsed = parseSchedulePayload(
@@ -91,6 +117,12 @@ describe('parseSchedulePayload', () => {
       dateLabel: '3-Jan',
       isoDate: '2027-01-03',
       weekdayLabel: 'Sun',
+      oppCaptainName: 'Avery Grant',
+      oppCaptainPhone: '808-555-0141',
+      powerRankLabel: '#1',
+      winPct: 42,
+      winPctLabel: '42%',
+      matchupTier: 'underdog',
       isNext: true,
       isPast: false,
       hasScheduleChange: false,
@@ -101,7 +133,11 @@ describe('parseSchedulePayload', () => {
     expect(parsed.matches[1].changedFields).toEqual(['Time', 'Location']);
 
     // Week 4 (24-Jan) is marked BYE
-    expect(parsed.matches[3].isBye).toBe(true);
+    expect(parsed.matches[3]).toMatchObject({
+      isBye: true,
+      winPct: null,
+      winPctLabel: '',
+    });
 
     // Roster split: 5 women, 6 men
     const women = parsed.players.filter((p) => p.group === 'women');
