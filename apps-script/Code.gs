@@ -1,9 +1,10 @@
 /**
- * Kilauea Heat 7.0 Mixed 18+ 2027 — Read-Only Schedule & Waivers JSON Endpoint
+ * Kilauea Heat 7.0 Mixed 18+ 2027 — Read-Only Schedule, Waivers & Team Matchups JSON Endpoint
  *
  * Attach this script to the team Google Sheet (Extensions -> Apps Script).
- * It ONLY reads the "Schedule" tab (sheetId 1781350520) and the "Waivers" tab,
- * and NEVER accesses the "Scouting" tab or any other tab.
+ * It ONLY reads the "Schedule" tab (sheetId 1781350520), the "Waivers" tab (sheetId 1917982769),
+ * and the succinct "Team Matchups" tab (sheetId 410164632).
+ * It NEVER accesses the private "Scouting", "My Team Statistics", or "Raw_*" tabs.
  *
  * Setup / Updating:
  * 1. In Apps Script -> Project Settings -> Script Properties, ensure:
@@ -18,6 +19,8 @@ const SCHEDULE_SHEET_ID = 1781350520;
 const SCHEDULE_SHEET_FALLBACK_NAME = 'Schedule';
 const WAIVERS_SHEET_ID = 1917982769;
 const WAIVERS_SHEET_FALLBACK_NAME = 'Waivers';
+const MATCHUPS_SHEET_ID = 410164632;
+const MATCHUPS_SHEET_FALLBACK_NAME = 'Team Matchups';
 
 function doGet(e) {
   const expected = (
@@ -71,6 +74,21 @@ function doGet(e) {
     };
   }
 
+  const matchupsSheet =
+    ss.getSheets().find(function (s) {
+      return s.getSheetId() === MATCHUPS_SHEET_ID;
+    }) || ss.getSheetByName(MATCHUPS_SHEET_FALLBACK_NAME);
+  let matchupsPayload = null;
+
+  if (matchupsSheet) {
+    const matchupsRange = matchupsSheet.getDataRange();
+    matchupsPayload = {
+      sheetName: matchupsSheet.getName(),
+      rows: matchupsRange.getDisplayValues(),
+      backgrounds: matchupsRange.getBackgrounds(),
+    };
+  }
+
   return jsonResponse({
     ok: true,
     updatedAt: new Date().toISOString(),
@@ -79,6 +97,7 @@ function doGet(e) {
     rows: scheduleRange.getDisplayValues(),
     backgrounds: scheduleRange.getBackgrounds(),
     waivers: waiversPayload,
+    matchups: matchupsPayload,
   });
 }
 

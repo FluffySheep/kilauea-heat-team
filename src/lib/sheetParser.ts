@@ -3,11 +3,17 @@ import type {
   AvailabilityStatus,
   LegendItem,
   MatchColumn,
+  MatchupTier,
+  ParsedMatchups,
   ParsedSchedule,
   PlayerGroup,
   PlayerRow,
+  RawMatchupsData,
   RawSheetPayload,
   RawWaiversData,
+  SuggestedLineup,
+  SuggestedLineupCourt,
+  TeamMatchupEntry,
   WaiverEntry,
   WaiverStatus,
 } from '../types/schedule';
@@ -454,6 +460,179 @@ export function parseWaiversSheet(
   return { entries, hasWaiversSheet: false };
 }
 
+function classifyMatchupTier(outlook: string, winPct: number | null): MatchupTier {
+  const lower = outlook.trim().toLowerCase();
+  if (lower.includes('strong')) return 'strong-favorite';
+  if (lower.includes('favorite') || lower.includes('favorable')) return 'favorite';
+  if (lower.includes('toss') || lower.includes('50')) return 'toss-up';
+  if (lower.includes('underdog') || lower.includes('tough')) return 'underdog';
+
+  if (winPct !== null) {
+    if (winPct >= 68) return 'strong-favorite';
+    if (winPct >= 57) return 'favorite';
+    if (winPct >= 45) return 'toss-up';
+    return 'underdog';
+  }
+  return 'other';
+}
+
+export function parseSuggestedLineup(raw: string): SuggestedLineup {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) {
+    return { raw: '', courts: [], winPctLabel: '' };
+  }
+
+  let body = trimmed;
+  let winPctLabel = '';
+  const trailingPct = body.match(/\s*\((\d{1,3}(?:\.\d+)?%)\)\s*$/);
+  if (trailingPct) {
+    winPctLabel = trailingPct[1];
+    body = body.slice(0, trailingPct.index).trim();
+  }
+
+  const segments = body
+    .split('|')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const courts: SuggestedLineupCourt[] = [];
+  for (const seg of segments) {
+    const match = seg.match(/^(#?\d[A-Za-z]?|Line\s*\d)\s*:\s*(.+)$/i);
+    if (match) {
+      courts.push({
+        court: match[1].trim(),
+        pair: match[2].trim(),
+      });
+    }
+  }
+
+  return {
+    raw: trimmed,
+    courts,
+    winPctLabel,
+  };
+}
+
+export function parseMatchupsSheet(
+  matchupsData: RawMatchupsData | null | undefined
+): { matchups: ParsedMatchups | null; hasMatchupsSheet: boolean } {
+  if (!matchupsData || !matchupsData.rows || matchupsData.rows.length === 0) {
+    return { matchups: null, hasMatchupsSheet: false };
+  }
+
+  const rows = matchupsData.rows;
+  let headerIdx = -1;
+  let rankCol = -1;
+  let oppCol = -1;
+  let outlookCol = -1;
+  let winPctCol = -1;
+  let expCourtsCol = -1;
+  let styleCol = -1;
+  let keyPairsCol = -1;
+  let aTeamCol = -1;
+  let rotationCol = -1;
+  let planCol = -1;
+
+  const maxScan = Math.min(rows.length, 8);
+  for (let r = 0; r < maxScan; r++) {
+    const cells = (rows[r] || []).map((c) => (c || '').trim().toLowerCase());
+    if (cells.filter(Boolean).length < 3) continue;
+
+    const foundOpp = cells.findIndex((c) => c === 'opponent' || c === 'opponent team' || c === 'team');
+    if (foundOpp !== -1) {
+      headerIdx = r;
+      rankCol = cells.findIndex((c) => c.includes('rank'));
+      oppCol = foundOpp;
+      outlookCol = cells.findIndex((c) => c.includes('outlook'));
+      winPctCol = cells.findIndex((c) => c.includes('win %') || c.includes('win%'));
+      expCourtsCol = cells.findIndex((c) => c.includes('exp') && c.includes('court'));
+      styleCol = cells.findIndex((c) => c.includes('style'));
+      keyPairsCol = cells.findIndex((c) => c.includes('pair') || c.includes('watch'));
+      aTeamCol = cells.findIndex((c) => c.includes('a-team') || c.includes('suggested') || c.includes('optimal'));
+      rotationCol = cells.findIndex((c) => c.includes('rotation'));
+      planCol = cells.findIndex((c) => c.includes('plan') || c.includes('tip') || c.includes('note'));
+      break;
+    }
+  }
+
+  // Fallback canonical column order if header row was omitted
+  if (headerIdx === -1) {
+    rankCol = 0;
+    oppCol = 1;
+    outlookCol = 2;
+    winPctCol = 3;
+    expCourtsCol = 4;
+    styleCol = 5;
+    keyPairsCol = 6;
+    aTeamCol = 7;
+    rotationCol = 8;
+    planCol = 9;
+  }
+
+  const title = headerIdx > 0 ? getCell(rows, 0, 0).trim() : '';
+  const summary = headerIdx > 1 ? getCell(rows, 1, 0).trim() : '';
+
+  const entries: TeamMatchupEntry[] = [];
+  for (let r = headerIdx + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    if (isRowAllEmpty(row)) continue;
+
+    const opponent = oppCol >= 0 ? (row[oppCol] || '').trim() : '';
+    if (!opponent) continue;
+
+    const powerRankLabel = rankCol >= 0 ? (row[rankCol] || '').trim() : '';
+    const rankNumMatch = powerRankLabel.match(/\d+/);
+    const powerRank = rankNumMatch ? Number.parseInt(rankNumMatch[0], 10) : null;
+
+    const outlook = outlookCol >= 0 ? (row[outlookCol] || '').trim() : '';
+    const winPctLabel = winPctCol >= 0 ? (row[winPctCol] || '').trim() : '';
+    const winPctMatch = winPctLabel.match(/\d+(?:\.\d+)?/);
+    const winPct = winPctMatch ? Number.parseFloat(winPctMatch[0]) : null;
+
+    const expCourtsLabel = expCourtsCol >= 0 ? (row[expCourtsCol] || '').trim() : '';
+    const oppStyle = styleCol >= 0 ? (row[styleCol] || '').trim() : '';
+    const keyPairsRaw = keyPairsCol >= 0 ? (row[keyPairsCol] || '').trim() : '';
+    const keyPairs = keyPairsRaw
+      ? keyPairsRaw
+          .split(/\s*;\s*/)
+          .map((p) => p.trim())
+          .filter(Boolean)
+      : [];
+
+    const aTeamRaw = aTeamCol >= 0 ? (row[aTeamCol] || '').trim() : '';
+    const rotationRaw = rotationCol >= 0 ? (row[rotationCol] || '').trim() : '';
+    const gamePlan = planCol >= 0 ? (row[planCol] || '').trim() : '';
+    const isTwoLineAlert = /\b2l\b|2\s*lines/i.test(`${powerRankLabel} ${oppStyle}`);
+
+    entries.push({
+      id: `matchup-${r}-${opponent.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      powerRank,
+      powerRankLabel,
+      opponent,
+      outlook: outlook || 'Matchup',
+      tier: classifyMatchupTier(outlook, winPct),
+      winPct,
+      winPctLabel,
+      expCourtsLabel,
+      oppStyle,
+      keyPairs,
+      aTeamLineup: parseSuggestedLineup(aTeamRaw),
+      rotationLineup: parseSuggestedLineup(rotationRaw),
+      gamePlan,
+      isTwoLineAlert,
+    });
+  }
+
+  return {
+    matchups: {
+      title: title || 'Team Matchups & Suggested Lineups',
+      summary,
+      entries,
+    },
+    hasMatchupsSheet: true,
+  };
+}
+
 export function parseSchedulePayload(
   payload: RawSheetPayload,
   now: Date = new Date()
@@ -699,6 +878,7 @@ export function parseSchedulePayload(
   }
 
   const { entries: waivers, hasWaiversSheet } = parseWaiversSheet(payload.waivers, players);
+  const { matchups, hasMatchupsSheet } = parseMatchupsSheet(payload.matchups);
 
   return {
     title,
@@ -709,6 +889,8 @@ export function parseSchedulePayload(
     players,
     waivers,
     hasWaiversSheet,
+    matchups,
+    hasMatchupsSheet,
     legend,
     updatedAt: payload.updatedAt,
     timeZone,

@@ -79,4 +79,16 @@ export const TEST_SCHEDULE_PAYLOAD: RawSheetPayload = {
       ['Men', '3.5', 'Kai Nakamura', '✅ Signed'],
     ],
   },
+  matchups: {
+    sheetName: 'Team Matchups',
+    rows: [
+      ['Sample 7.0 Mixed 18+ 2027 — Team Matchups & Suggested Lineups', '', '', '', '', '', '', '', '', ''],
+      ['Power Rank #3 of 7 · Avg Team Win% 60% (Best Lineup) · 2 Favorable · 1 Toss-Up · 1 Underdog', '', '', '', '', '', '', '', '', ''],
+      ['Power Rank', 'Opponent', 'Outlook', 'Win %', 'Exp Courts', 'Opp Style', 'Key Pair(s) to Watch', 'Suggested A-Team (#1D / #2D / #3D)', 'Rotation Option (#1D / #2D / #3D)', 'Team Game Plan'],
+      ['#7 (2L*)', 'Team Delta', 'Strong Favorite', '81%', '2.1 / 3', 'Scrambles (2 Lines*)', 'Jordan Ellis / Morgan Hayes (3.5+3.5, 5-1)', '#1D: Alex/Claire | #2D: Daniel/Maya | #3D: Devon/Hannah', '#1D: Samir/Hannah | #2D: Kai/Chloe | #3D: Marcus/Nadia (66%)', 'Only 2 legal lines currently on roster — great week to rotate the squad.'],
+      ['#5', 'Team Beta', 'Favorite', '64%', '1.8 / 3', 'Plays In Order', 'Chris Bell / Jamie Reed (4.0+3.0, often #1D); Pat Kim / Taylor Ross (3.5+3.5)', '#1D: Daniel/Maya | #2D: Alex/Claire | #3D: Devon/Hannah', '#1D: Alex/Claire | #2D: Samir/Hannah | #3D: Kai/Chloe (57%)', 'Predictable in-order lineup — load #2D & #3D for a clean win.'],
+      ['#2', 'Team Gamma', '50/50 Toss-Up', '49%', '1.5 / 3', 'Reverse-Stacker', 'Casey Lin / Riley Park (4.0+3.0, often #3D)', '#1D: Devon/Hannah | #2D: Daniel/Maya | #3D: Alex/Claire', '#1D: Samir/Hannah | #2D: Daniel/Maya | #3D: Alex/Claire (48%)', 'Known reverse-stacker — stay strong on #2D & #3D.'],
+      ['#1', 'Team Alpha', 'Underdog', '42%', '1.3 / 3', 'Scrambles Order', 'Avery Grant / Quinn Cho (3.5+3.5, 7-0)', '#1D: Devon/Hannah | #2D: Alex/Claire | #3D: Daniel/Maya', '#1D: Samir/Hannah | #2D: Alex/Claire | #3D: Daniel/Chloe (39%)', 'League #1 favorite — bring full A-team and play loose.'],
+    ],
+  },
 };

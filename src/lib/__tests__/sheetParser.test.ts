@@ -4,7 +4,9 @@ import {
   getMatchAvailabilitySummary,
   isGreenHighlight,
   isYellowHighlight,
+  parseMatchupsSheet,
   parseSchedulePayload,
+  parseSuggestedLineup,
   parseWaiverAndName,
 } from '../sheetParser';
 import { TEST_SCHEDULE_PAYLOAD } from '../../test/fixtures';
@@ -188,5 +190,32 @@ describe('parseSchedulePayload', () => {
     expect(parsed.players).toHaveLength(2);
     expect(parsed.players[0].group).toBe('women');
     expect(parsed.players[1].group).toBe('men');
+    expect(parsed.hasMatchupsSheet).toBe(false);
+    expect(parsed.matchups).toBeNull();
+  });
+
+  it('parses Team Matchups tab including court pairings, tiers, and rotation win%', () => {
+    const lineup = parseSuggestedLineup('#1D: Alex/Claire | #2D: Daniel/Maya | #3D: Devon/Hannah (62%)');
+    expect(lineup.winPctLabel).toBe('62%');
+    expect(lineup.courts).toEqual([
+      { court: '#1D', pair: 'Alex/Claire' },
+      { court: '#2D', pair: 'Daniel/Maya' },
+      { court: '#3D', pair: 'Devon/Hannah' },
+    ]);
+
+    const { matchups, hasMatchupsSheet } = parseMatchupsSheet(TEST_SCHEDULE_PAYLOAD.matchups);
+    expect(hasMatchupsSheet).toBe(true);
+    expect(matchups?.entries).toHaveLength(4);
+    expect(matchups?.entries[0]).toMatchObject({
+      opponent: 'Team Delta',
+      powerRank: 7,
+      tier: 'strong-favorite',
+      winPct: 81,
+      isTwoLineAlert: true,
+    });
+    expect(matchups?.entries[0].rotationLineup.winPctLabel).toBe('66%');
+    expect(matchups?.entries[1].keyPairs).toHaveLength(2);
+    expect(matchups?.entries[2].tier).toBe('toss-up');
+    expect(matchups?.entries[3].tier).toBe('underdog');
   });
 });

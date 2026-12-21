@@ -1,6 +1,6 @@
 # Google Apps Script Setup Guide (~2 minutes)
 
-This Apps Script serves **only** the `Schedule` tab (`gid=1781350520`) and the `Waivers` tab as JSON after checking your shared team passcode on Google's servers. Your Google Sheet remains private, teammates never need a Gmail account, and the `Scouting` tab is never read or exposed.
+This Apps Script serves **only** the `Schedule` tab (`gid=1781350520`), the `Waivers` tab (`gid=1917982769`), and the succinct `Team Matchups` tab (`gid=410164632`) as JSON after checking your shared team passcode on Google's servers. Your Google Sheet remains private, teammates never need a Gmail account, and your captain-only `Scouting` and `My Team Statistics` tabs are never read or exposed.
 
 ## Step 1: Open Apps Script from your Google Sheet
 1. Open your team spreadsheet in Google Sheets.

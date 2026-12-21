@@ -4,6 +4,12 @@ export interface RawWaiversData {
   backgrounds?: string[][];
 }
 
+export interface RawMatchupsData {
+  sheetName: string;
+  rows: string[][];
+  backgrounds?: string[][];
+}
+
 export interface RawSheetResponse {
   ok: boolean;
   error?: string;
@@ -14,6 +20,7 @@ export interface RawSheetResponse {
   rows?: string[][];
   backgrounds?: string[][];
   waivers?: RawWaiversData | null;
+  matchups?: RawMatchupsData | null;
 }
 
 export interface RawSheetPayload {
@@ -23,6 +30,7 @@ export interface RawSheetPayload {
   rows: string[][];
   backgrounds: string[][];
   waivers?: RawWaiversData | null;
+  matchups?: RawMatchupsData | null;
 }
 
 export type PlayerGroup = 'women' | 'men' | 'other';
@@ -89,6 +97,43 @@ export interface LegendItem {
   isYellow: boolean;
 }
 
+export type MatchupTier = 'strong-favorite' | 'favorite' | 'toss-up' | 'underdog' | 'other';
+
+export interface SuggestedLineupCourt {
+  court: string;
+  pair: string;
+}
+
+export interface SuggestedLineup {
+  raw: string;
+  courts: SuggestedLineupCourt[];
+  winPctLabel: string;
+}
+
+export interface TeamMatchupEntry {
+  id: string;
+  powerRank: number | null;
+  powerRankLabel: string;
+  opponent: string;
+  outlook: string;
+  tier: MatchupTier;
+  winPct: number | null;
+  winPctLabel: string;
+  expCourtsLabel: string;
+  oppStyle: string;
+  keyPairs: string[];
+  aTeamLineup: SuggestedLineup;
+  rotationLineup: SuggestedLineup;
+  gamePlan: string;
+  isTwoLineAlert: boolean;
+}
+
+export interface ParsedMatchups {
+  title: string;
+  summary: string;
+  entries: TeamMatchupEntry[];
+}
+
 export interface ParsedSchedule {
   title: string;
   seasonYear: number;
@@ -98,6 +143,8 @@ export interface ParsedSchedule {
   players: PlayerRow[];
   waivers: WaiverEntry[];
   hasWaiversSheet: boolean;
+  matchups: ParsedMatchups | null;
+  hasMatchupsSheet: boolean;
   legend: LegendItem[];
   updatedAt: string;
   timeZone: string;

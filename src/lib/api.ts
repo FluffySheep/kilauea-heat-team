@@ -27,7 +27,7 @@ export function getTeamBrandName(): string {
 }
 
 /**
- * Fetches ONLY the Schedule tab from the deployed Google Apps Script Web App.
+ * Fetches the Schedule, Waivers, and Team Matchups tabs from the deployed Google Apps Script Web App.
  * Uses a simple GET request with no custom headers so browsers do not issue
  * a CORS preflight OPTIONS request (which Apps Script Web Apps do not support).
  */
@@ -111,5 +111,6 @@ export async function fetchScheduleFromSheet(passcode: string): Promise<RawSheet
     rows: data.rows || [],
     backgrounds: data.backgrounds || [],
     waivers: data.waivers ?? null,
+    matchups: data.matchups ?? null,
   };
 }
