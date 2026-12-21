@@ -9,7 +9,6 @@ import {
   Lock,
   Printer,
   RefreshCw,
-  Swords,
 } from 'lucide-react';
 import {
   ScheduleApiError,
@@ -23,10 +22,9 @@ import { PasscodeGate } from './components/PasscodeGate';
 import { ScheduleTable } from './components/ScheduleTable';
 import { MatchList } from './components/MatchList';
 import { WaiversTable } from './components/WaiversTable';
-import { MatchupsView } from './components/MatchupsView';
 
 const STORAGE_PASSCODE_KEY = 'kh_team_passcode';
-type ActiveTab = 'schedule' | 'waivers' | 'matchups';
+type ActiveTab = 'schedule' | 'waivers';
 type ScheduleViewMode = 'grid' | 'list';
 
 function getDefaultView(): ScheduleViewMode {
@@ -170,12 +168,6 @@ export function App() {
               {activeTab === 'waivers' && (
                 <span className="hidden print:inline font-semibold text-stone-600"> — Waivers</span>
               )}
-              {activeTab === 'matchups' && (
-                <span className="hidden print:inline font-semibold text-stone-600">
-                  {' '}
-                  — Team Matchups
-                </span>
-              )}
             </h1>
             {schedule.captainName && (
               <p className="text-xs text-stone-500 mt-0.5 tabular-nums print:text-stone-700">
@@ -232,18 +224,6 @@ export function App() {
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
                 <span>Waivers</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'matchups'}
-                onClick={() => setActiveTab('matchups')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 transition cursor-pointer ${
-                  activeTab === 'matchups' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
-                }`}
-              >
-                <Swords className="h-3.5 w-3.5" />
-                <span>Matchups</span>
               </button>
             </div>
 
@@ -329,10 +309,8 @@ export function App() {
               </div>
             )}
           </>
-        ) : activeTab === 'waivers' ? (
-          <WaiversTable schedule={schedule} />
         ) : (
-          <MatchupsView schedule={schedule} />
+          <WaiversTable schedule={schedule} />
         )}
       </main>
     </div>

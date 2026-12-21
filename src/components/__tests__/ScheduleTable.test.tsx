@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { ScheduleTable } from '../ScheduleTable';
 import { MatchList } from '../MatchList';
 import { WaiversTable } from '../WaiversTable';
-import { MatchupsView } from '../MatchupsView';
 import { parseSchedulePayload } from '../../lib/sheetParser';
 import { TEST_SCHEDULE_PAYLOAD } from '../../test/fixtures';
 import * as api from '../../lib/api';
@@ -53,37 +52,7 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getAllByText('Pending')).toHaveLength(6);
   });
 
-  it('renders MatchupsView with filters, schedule badges, and A-Team/Rotation toggles', async () => {
-    const user = userEvent.setup();
-    render(<MatchupsView schedule={schedule} />);
-
-    expect(screen.getByText('Team Alpha')).toBeInTheDocument();
-    expect(screen.getByText('Team Delta')).toBeInTheDocument();
-    expect(screen.getByText('Next · 3-Jan')).toBeInTheDocument();
-    expect(screen.getAllByText('Suggested A-Team Lineup')).toHaveLength(4);
-    expect(screen.getAllByText('Rotation Lineup Option')).toHaveLength(4);
-
-    // Filter to Underdog only
-    await user.click(screen.getByRole('button', { name: /underdog \(1\)/i }));
-    expect(screen.getByText('Team Alpha')).toBeInTheDocument();
-    expect(screen.queryByText('Team Delta')).not.toBeInTheDocument();
-
-    // Switch lineup view to Rotation only
-    await user.click(screen.getByRole('button', { name: /^rotation$/i }));
-    expect(screen.queryByText('Suggested A-Team Lineup')).not.toBeInTheDocument();
-    expect(screen.getByText('Rotation Lineup Option')).toBeInTheDocument();
-  });
-
-  it('shows graceful sync guidance when Team Matchups is missing from Apps Script payload', () => {
-    const withoutMatchups = parseSchedulePayload(
-      { ...TEST_SCHEDULE_PAYLOAD, matchups: null },
-      new Date('2026-12-19T20:00:00Z')
-    );
-    render(<MatchupsView schedule={withoutMatchups} />);
-    expect(screen.getByText(/team matchups tab is not synced yet/i)).toBeInTheDocument();
-  });
-
-  it('switches across Waivers and Matchups tabs and calls window.print when Print is clicked', async () => {
+  it('switches to Waivers tab, omits Matchups tab, and calls window.print when Print is clicked', async () => {
     const user = userEvent.setup();
     vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
     vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
@@ -95,9 +64,7 @@ describe('Simplified schedule & waivers views', () => {
 
     await user.click(await screen.findByRole('tab', { name: /waivers/i }));
     expect(screen.getByText('5 of 11 signed')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('tab', { name: /matchups/i }));
-    expect(screen.getByText('Team Alpha')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /matchups/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /print/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
