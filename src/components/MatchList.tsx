@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { MatchupTier, ParsedSchedule, PlayerRow } from '../types/schedule';
+import type { ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getAssignedLineNumber, getMatchAvailabilitySummary } from '../lib/sheetParser';
 import {
   analyzeMatchPairings,
@@ -35,21 +35,6 @@ function getAssignedTextClass(label: string): string {
       return 'text-violet-700';
     default:
       return 'text-emerald-700';
-  }
-}
-
-function getWinPctBadgeClasses(tier: MatchupTier | null): string {
-  switch (tier) {
-    case 'strong-favorite':
-      return 'bg-emerald-100 text-emerald-900';
-    case 'favorite':
-      return 'bg-emerald-50 text-emerald-800';
-    case 'toss-up':
-      return 'bg-amber-50 text-amber-900';
-    case 'underdog':
-      return 'bg-red-50 text-red-800';
-    default:
-      return 'bg-stone-100 text-stone-700';
   }
 }
 
@@ -194,15 +179,6 @@ export function MatchList({ schedule }: MatchListProps) {
                 <span className="rounded bg-sky-50 text-sky-800 px-2 py-0.5 font-semibold">
                   M {summary.menAvailable}/{summary.menTotal}
                 </span>
-                {!match.isBye &&
-                  match.lineWinPcts.map((lw) => (
-                    <span
-                      key={lw.lineNumber}
-                      className={`rounded px-2 py-0.5 font-semibold ${getWinPctBadgeClasses(lw.tier)}`}
-                    >
-                      L{lw.lineNumber} {lw.label}
-                    </span>
-                  ))}
                 {!match.isBye && (
                   <span
                     className={`rounded px-2 py-0.5 font-semibold ${
@@ -227,37 +203,28 @@ export function MatchList({ schedule }: MatchListProps) {
                       <p className="font-bold text-stone-500 uppercase tracking-wide text-[11px]">
                         Assigned Courts (≤ {limitLabel})
                       </p>
-                      {analysis.assignedLines.map((line) => {
-                        const lineNum = getAssignedLineNumber(line.lineLabel);
-                        const linePct =
-                          lineNum !== null
-                            ? match.lineWinPcts.find((lw) => lw.lineNumber === lineNum)
-                            : undefined;
-                        return (
-                          <div
-                            key={line.lineKey}
-                            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 ${
-                              line.isValid
-                                ? getAssignedCourtRowClasses(line.lineLabel)
-                                : 'bg-red-50 text-red-800'
-                            }`}
-                          >
-                            <span>
-                              <strong>{line.lineLabel}:</strong>{' '}
-                              {line.women[0]?.name ?? 'Missing W'} ({line.women[0]?.rank ?? '—'}) +{' '}
-                              {line.men[0]?.name ?? 'Missing M'} ({line.men[0]?.rank ?? '—'})
-                            </span>
-                            <span className="font-bold tabular-nums">
-                              {line.issue ??
-                                (line.combinedRating !== null
-                                  ? linePct
-                                    ? `${formatRating(line.combinedRating)} · ${linePct.label}`
-                                    : formatRating(line.combinedRating)
-                                  : '')}
-                            </span>
-                          </div>
-                        );
-                      })}
+                      {analysis.assignedLines.map((line) => (
+                        <div
+                          key={line.lineKey}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 ${
+                            line.isValid
+                              ? getAssignedCourtRowClasses(line.lineLabel)
+                              : 'bg-red-50 text-red-800'
+                          }`}
+                        >
+                          <span>
+                            <strong>{line.lineLabel}:</strong>{' '}
+                            {line.women[0]?.name ?? 'Missing W'} ({line.women[0]?.rank ?? '—'}) +{' '}
+                            {line.men[0]?.name ?? 'Missing M'} ({line.men[0]?.rank ?? '—'})
+                          </span>
+                          <span className="font-bold tabular-nums">
+                            {line.issue ??
+                              (line.combinedRating !== null
+                                ? formatRating(line.combinedRating)
+                                : '')}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   )}
 

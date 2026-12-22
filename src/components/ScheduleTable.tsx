@@ -1,24 +1,9 @@
 import { Fragment } from 'react';
-import type { AvailabilityCell, MatchupTier, ParsedSchedule, PlayerRow } from '../types/schedule';
+import type { AvailabilityCell, ParsedSchedule, PlayerRow } from '../types/schedule';
 import { getAssignedLineNumber, getMatchAvailabilitySummary } from '../lib/sheetParser';
 
 interface ScheduleTableProps {
   schedule: ParsedSchedule;
-}
-
-function getWinPctBadgeClasses(tier: MatchupTier | null): string {
-  switch (tier) {
-    case 'strong-favorite':
-      return 'bg-emerald-100 text-emerald-900';
-    case 'favorite':
-      return 'bg-emerald-50 text-emerald-800';
-    case 'toss-up':
-      return 'bg-amber-50 text-amber-900';
-    case 'underdog':
-      return 'bg-red-50 text-red-800';
-    default:
-      return 'bg-stone-100 text-stone-700';
-  }
 }
 
 function getLinePillClasses(label: string): string {
@@ -78,17 +63,6 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
   );
 }
 
-function getLineTagColorClass(lineNumber: 1 | 2 | 3): string {
-  switch (lineNumber) {
-    case 1:
-      return 'text-emerald-700';
-    case 2:
-      return 'text-blue-700';
-    case 3:
-      return 'text-violet-700';
-  }
-}
-
 export function ScheduleTable({ schedule }: ScheduleTableProps) {
   const women = schedule.players.filter((p) => p.group === 'women');
   const men = schedule.players.filter((p) => p.group === 'men');
@@ -102,7 +76,6 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
     sections.push({ label: `Roster (${other.length})`, headerClass: 'bg-stone-100 text-stone-800', players: other });
   }
 
-  const hasAnyLineWinPct = schedule.matches.some((m) => m.lineWinPcts.length > 0);
   const hasAnyOppCaptain = schedule.matches.some((m) =>
     Boolean(m.oppCaptainName || m.oppCaptainPhone)
   );
@@ -188,57 +161,6 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                   </td>
                 ))}
               </tr>
-
-              {/* Line Win % (per-line favorability from Row 1) */}
-              {hasAnyLineWinPct && (
-                <tr className="border-b border-stone-100 bg-white">
-                  <th
-                    colSpan={2}
-                    title="Estimated favorability win % per line (Line 1, Line 2, Line 3)"
-                    className="sticky left-0 z-20 bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r border-stone-200 sticky-col-shadow"
-                  >
-                    Line Win %
-                  </th>
-                  {schedule.matches.map((match) => {
-                    if (match.isBye || match.lineWinPcts.length === 0) {
-                      return (
-                        <td
-                          key={match.colIndex}
-                          className="px-2 py-1.5 text-center text-[11px] text-stone-400 border-r border-stone-100 last:border-r-0"
-                        >
-                          —
-                        </td>
-                      );
-                    }
-                    return (
-                      <td
-                        key={match.colIndex}
-                        className="px-1.5 py-1.5 text-center tabular-nums border-r border-stone-100 last:border-r-0"
-                      >
-                        <div className="space-y-0.5">
-                          {match.lineWinPcts.map((lw) => (
-                            <div
-                              key={lw.lineNumber}
-                              className="flex items-center justify-center gap-1 text-[10px] leading-tight"
-                            >
-                              <span
-                                className={`font-bold ${getLineTagColorClass(lw.lineNumber)}`}
-                              >
-                                L{lw.lineNumber}
-                              </span>
-                              <span
-                                className={`rounded px-1 py-0.25 font-bold ${getWinPctBadgeClasses(lw.tier)}`}
-                              >
-                                {lw.label}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              )}
 
               {/* Opp. Captain (only if present) */}
               {hasAnyOppCaptain && (
@@ -351,19 +273,9 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                       </td>
                       {schedule.matches.map((match) => {
                         const cell = player.cells[match.colIndex];
-                        const lineNum =
-                          cell?.status === 'assigned' ? getAssignedLineNumber(cell.label) : null;
-                        const linePct =
-                          lineNum !== null
-                            ? match.lineWinPcts.find((lw) => lw.lineNumber === lineNum)
-                            : undefined;
-                        const cellTitle = linePct
-                          ? `${cell?.label} · ${linePct.label} win chance`
-                          : undefined;
                         return (
                           <td
                             key={match.colIndex}
-                            title={cellTitle}
                             className={`px-2 py-2 text-center border-r border-stone-100 last:border-r-0 ${getLineCellTintClass(cell)}`}
                           >
                             {renderCellContent(cell)}
