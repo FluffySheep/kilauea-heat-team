@@ -252,6 +252,16 @@ export function MatchList({ schedule }: MatchListProps) {
             {item.isYellow && (
               <span className="inline-block h-3 w-3 rounded-xs bg-[#fef08a] border border-amber-400" />
             )}
+            {/^x\s*=/i.test(item.text.trim()) && (
+              <span className="inline-block rounded bg-red-50 text-red-700 px-1 py-0.2 text-[10px] font-bold leading-tight">
+                X
+              </span>
+            )}
+            {/^\?\s*=/i.test(item.text.trim()) && (
+              <span className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1 py-0.2 text-[10px] font-bold leading-tight">
+                ?
+              </span>
+            )}
             <span>{item.text}</span>
           </span>
         ))}
@@ -283,19 +293,26 @@ function CompactRosterGroup({
                 <span className="text-stone-400 font-semibold tabular-nums w-6">{p.rank}</span>
                 <span className="truncate text-stone-800">{p.name}</span>
               </div>
-              <span
-                className={`font-semibold shrink-0 ${
-                  cell?.status === 'unavailable'
-                    ? 'text-red-600'
-                    : cell?.status === 'assigned'
-                      ? getAssignedTextClass(cell.label)
-                      : cell?.status === 'tentative'
-                        ? 'text-amber-700'
+              {cell?.status === 'tentative' ? (
+                <span
+                  title="Questionable / Tentative"
+                  className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 text-[11px] font-bold shrink-0"
+                >
+                  {cell.label}
+                </span>
+              ) : (
+                <span
+                  className={`font-semibold shrink-0 ${
+                    cell?.status === 'unavailable'
+                      ? 'text-red-600'
+                      : cell?.status === 'assigned'
+                        ? getAssignedTextClass(cell.label)
                         : 'text-stone-400 font-normal'
-                }`}
-              >
-                {cell?.label || 'Avail'}
-              </span>
+                  }`}
+                >
+                  {cell?.label || 'Avail'}
+                </span>
+              )}
             </li>
           );
         })}

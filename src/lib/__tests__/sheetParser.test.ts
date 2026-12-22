@@ -10,6 +10,7 @@ import {
   parseSchedulePayload,
   parseSuggestedLineup,
   parseWaiverAndName,
+  parseWaiversSheet,
 } from '../sheetParser';
 import { TEST_SCHEDULE_PAYLOAD } from '../../test/fixtures';
 
@@ -274,5 +275,60 @@ describe('parseSchedulePayload', () => {
     expect(matchups?.entries[1].keyPairs).toHaveLength(2);
     expect(matchups?.entries[2].tier).toBe('toss-up');
     expect(matchups?.entries[3].tier).toBe('underdog');
+  });
+
+  it('parses optional Availability column in Waivers sheet and defaults to unknown when absent', () => {
+    const withAvail = parseWaiversSheet(
+      {
+        sheetName: 'Waivers',
+        rows: [
+          ['Group', 'Rank', 'Name', 'Waiver', 'Availability'],
+          ['Women', '3.5', 'Maya Tanaka', '❌ Pending', '❌ Pending'],
+          ['Women', '3.0', 'Claire Santos', '✅ Signed', '✅ Sent'],
+          ['Women', '3.0', 'Hannah Park', '✅ Signed', '⏳ Partial'],
+        ],
+      },
+      []
+    );
+    expect(withAvail.hasWaiversSheet).toBe(true);
+    expect(withAvail.entries).toHaveLength(3);
+    expect(withAvail.entries[0]).toMatchObject({
+      availabilityStatus: 'pending',
+      availabilityLabel: 'Pending',
+    });
+    expect(withAvail.entries[1]).toMatchObject({
+      availabilityStatus: 'sent',
+      availabilityLabel: 'Sent',
+    });
+    expect(withAvail.entries[2]).toMatchObject({
+      availabilityStatus: 'partial',
+      availabilityLabel: 'Partial',
+    });
+
+    const withoutAvail = parseWaiversSheet(TEST_SCHEDULE_PAYLOAD.waivers, []);
+    expect(withoutAvail.entries[0]).toMatchObject({
+      availabilityStatus: 'unknown',
+      availabilityLabel: '',
+    });
+  });
+
+  it('parses ? = Questionable into legend', () => {
+    const withLegend = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: [
+        ...TEST_SCHEDULE_PAYLOAD.rows,
+        ['? = Questionable', ...Array(16).fill('')],
+      ],
+      backgrounds: [
+        ...TEST_SCHEDULE_PAYLOAD.backgrounds,
+        Array(17).fill('#ffffff'),
+      ],
+    };
+    const parsed = parseSchedulePayload(withLegend, new Date('2026-12-19T20:00:00Z'));
+    expect(parsed.legend).toHaveLength(3);
+    expect(parsed.legend[2]).toMatchObject({
+      text: '? = Questionable',
+      isYellow: false,
+    });
   });
 });

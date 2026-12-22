@@ -1,6 +1,7 @@
 import type {
   AvailabilityCell,
   AvailabilityStatus,
+  AvailabilitySubmissionStatus,
   LegendItem,
   LineWinPct,
   MatchColumn,
@@ -363,6 +364,57 @@ function parseWaiverStatusValue(raw: string): { status: WaiverStatus; label: str
   return { status: 'unknown', label: trimmed };
 }
 
+function parseAvailabilitySubmissionValue(raw: string): {
+  status: AvailabilitySubmissionStatus;
+  label: string;
+} {
+  const trimmed = (raw || '').trim();
+  const lower = trimmed.toLowerCase();
+
+  if (
+    /^[✅✔☑✓]/u.test(trimmed) ||
+    lower === 'sent' ||
+    lower === 'submitted' ||
+    lower === 'received' ||
+    lower === 'yes' ||
+    lower === 'y' ||
+    lower === 'true' ||
+    lower === 'done' ||
+    lower === 'complete' ||
+    lower === 'completed' ||
+    lower === 'ok'
+  ) {
+    return { status: 'sent', label: 'Sent' };
+  }
+
+  if (
+    /^[⏳🟡⚠]/u.test(trimmed) ||
+    lower === 'partial' ||
+    lower.startsWith('partial') ||
+    lower === 'in progress'
+  ) {
+    const cleaned = trimmed.replace(/^[⏳🟡⚠\uFE0F\s]+/u, '').trim();
+    return { status: 'partial', label: cleaned || 'Partial' };
+  }
+
+  if (
+    !trimmed ||
+    /^[❌✖✗✘]/u.test(trimmed) ||
+    lower === 'pending' ||
+    lower === 'no' ||
+    lower === 'n' ||
+    lower === 'false' ||
+    lower === 'missing' ||
+    lower === 'needed' ||
+    lower === 'not sent' ||
+    lower === 'incomplete'
+  ) {
+    return { status: 'pending', label: 'Pending' };
+  }
+
+  return { status: 'unknown', label: trimmed };
+}
+
 function parseGroupLabel(raw: string): PlayerGroup {
   const lower = (raw || '').trim().toLowerCase();
   if (lower.startsWith('w') || lower.startsWith('f')) return 'women';
@@ -381,6 +433,7 @@ export function parseWaiversSheet(
     let rankCol = -1;
     let nameCol = -1;
     let statusCol = -1;
+    let availabilityCol = -1;
     let notesCol = -1;
 
     const maxScan = Math.min(rows.length, 6);
@@ -399,6 +452,13 @@ export function parseWaiversSheet(
         rankCol = cells.findIndex((c) => c === 'rank' || c === 'ntrp' || c === 'rating');
         nameCol = foundName !== -1 ? foundName : 2;
         statusCol = foundStatus !== -1 ? foundStatus : nameCol + 1;
+        availabilityCol = cells.findIndex(
+          (c) =>
+            c.includes('availability') ||
+            c.includes('schedule') ||
+            c === 'avail' ||
+            c === 'avail.'
+        );
         notesCol = cells.findIndex((c) => c.includes('note'));
         break;
       }
@@ -431,6 +491,11 @@ export function parseWaiversSheet(
           ? { status: inlineStatus, label: inlineStatus === 'signed' ? 'Signed' : 'Pending' }
           : { status: 'missing' as WaiverStatus, label: 'Pending' };
 
+      const parsedAvailability =
+        availabilityCol >= 0
+          ? parseAvailabilitySubmissionValue(row[availabilityCol] || '')
+          : { status: 'unknown' as AvailabilitySubmissionStatus, label: '' };
+
       const group = groupCol >= 0 ? parseGroupLabel(row[groupCol] || '') : 'other';
       const rank = rankCol >= 0 ? (row[rankCol] || '').trim() : '';
       const notes = notesCol >= 0 ? (row[notesCol] || '').trim() : '';
@@ -442,6 +507,8 @@ export function parseWaiversSheet(
         name,
         status: parsedStatus.status,
         statusLabel: parsedStatus.label,
+        availabilityStatus: parsedAvailability.status,
+        availabilityLabel: parsedAvailability.label,
         notes,
       });
     }
@@ -464,6 +531,8 @@ export function parseWaiversSheet(
             : p.waiverStatus === 'missing'
               ? 'Pending'
               : 'Unknown',
+        availabilityStatus: 'unknown' as AvailabilitySubmissionStatus,
+        availabilityLabel: '',
         notes: '',
       }))
     : [];

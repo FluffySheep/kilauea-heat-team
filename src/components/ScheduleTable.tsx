@@ -42,14 +42,20 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
   }
   if (cell.status === 'unavailable') {
     return (
-      <span className="inline-block rounded bg-red-50 text-red-700 px-1.5 py-0.5 text-xs font-bold">
+      <span
+        title="Not available"
+        className="inline-block rounded bg-red-50 text-red-700 px-1.5 py-0.5 text-xs font-bold"
+      >
         {cell.label}
       </span>
     );
   }
   if (cell.status === 'tentative') {
     return (
-      <span className="inline-block rounded bg-amber-50 text-amber-800 px-1.5 py-0.5 text-xs font-bold">
+      <span
+        title="Questionable / Tentative"
+        className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 text-xs font-bold"
+      >
         {cell.label}
       </span>
     );
@@ -297,6 +303,16 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
           <span key={idx} className="inline-flex items-center gap-1.5">
             {item.isYellow && (
               <span className="inline-block h-3 w-3 rounded-xs bg-[#fef08a] border border-amber-400" />
+            )}
+            {/^x\s*=/i.test(item.text.trim()) && (
+              <span className="inline-block rounded bg-red-50 text-red-700 px-1 py-0.2 text-[10px] font-bold leading-tight">
+                X
+              </span>
+            )}
+            {/^\?\s*=/i.test(item.text.trim()) && (
+              <span className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1 py-0.2 text-[10px] font-bold leading-tight">
+                ?
+              </span>
             )}
             <span>{item.text}</span>
           </span>

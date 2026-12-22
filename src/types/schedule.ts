@@ -35,6 +35,7 @@ export interface RawSheetPayload {
 
 export type PlayerGroup = 'women' | 'men' | 'other';
 export type WaiverStatus = 'signed' | 'missing' | 'unknown';
+export type AvailabilitySubmissionStatus = 'sent' | 'partial' | 'pending' | 'unknown';
 export type AvailabilityStatus = 'available' | 'unavailable' | 'tentative' | 'assigned';
 
 export interface AvailabilityCell {
@@ -64,6 +65,8 @@ export interface WaiverEntry {
   name: string;
   status: WaiverStatus;
   statusLabel: string;
+  availabilityStatus: AvailabilitySubmissionStatus;
+  availabilityLabel: string;
   notes: string;
 }
 

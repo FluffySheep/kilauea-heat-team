@@ -76,4 +76,60 @@ describe('Simplified schedule & waivers views', () => {
     expect(printSpy).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
   });
+
+  it('renders ? tentative cells and ? = Questionable legend item in ScheduleTable', () => {
+    const withQuestionableLegend = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: [
+        ...TEST_SCHEDULE_PAYLOAD.rows,
+        ['? = Questionable', ...Array(16).fill('')],
+      ],
+      backgrounds: [
+        ...TEST_SCHEDULE_PAYLOAD.backgrounds,
+        Array(17).fill('#ffffff'),
+      ],
+    };
+    const parsed = parseSchedulePayload(
+      withQuestionableLegend,
+      new Date('2026-12-19T20:00:00Z')
+    );
+
+    render(<ScheduleTable schedule={parsed} />);
+    const tentativeBadges = screen.getAllByTitle('Questionable / Tentative');
+    expect(tentativeBadges.length).toBeGreaterThanOrEqual(2);
+    expect(tentativeBadges[0]).toHaveTextContent('?');
+    expect(tentativeBadges[0]).toHaveClass('bg-amber-50', 'border-amber-200', 'text-amber-800');
+    expect(screen.getByText('? = Questionable')).toBeInTheDocument();
+  });
+
+  it('renders Availability column next to Waiver with Sent, Partial, Pending badges and summary', () => {
+    const withAvailability = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      waivers: {
+        sheetName: 'Waivers',
+        rows: [
+          ['Group', 'Rank', 'Name', 'Waiver', 'Availability'],
+          ['Women', '3.5', 'Maya Tanaka', '❌ Pending', '❌ Pending'],
+          ['Women', '3.0', 'Claire Santos', '✅ Signed', '✅ Sent'],
+          ['Women', '3.0', 'Hannah Park', '✅ Signed', '⏳ Partial'],
+          ['Men', '4.0', 'Alex Rivera', '✅ Signed', '✅ Sent'],
+        ],
+      },
+    };
+    const parsed = parseSchedulePayload(withAvailability, new Date('2026-12-19T20:00:00Z'));
+
+    render(<WaiversTable schedule={parsed} />);
+    expect(screen.getByText('3 of 4 signed')).toBeInTheDocument();
+    expect(screen.getByText('1 pending')).toBeInTheDocument();
+    expect(screen.getByText('Availability: 2 of 4 sent')).toBeInTheDocument();
+    expect(screen.getByText('1 partial')).toBeInTheDocument();
+    expect(screen.getByText('1 not sent')).toBeInTheDocument();
+
+    const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
+    expect(headers).toEqual(['Rank', 'Name', 'Waiver', 'Availability']);
+
+    expect(screen.getAllByText('Sent')).toHaveLength(2);
+    expect(screen.getByText('Partial')).toBeInTheDocument();
+    expect(screen.getAllByText('Pending')).toHaveLength(2);
+  });
 });
