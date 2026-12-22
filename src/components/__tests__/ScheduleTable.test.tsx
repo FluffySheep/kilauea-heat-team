@@ -58,7 +58,7 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getAllByText('Pending')).toHaveLength(6);
   });
 
-  it('switches to Waivers tab, omits Matchups tab, and calls window.print when Print is clicked', async () => {
+  it('switches to Team Checklist tab, omits Matchups tab, and calls window.print when Print is clicked', async () => {
     const user = userEvent.setup();
     vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
     vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
@@ -68,7 +68,7 @@ describe('Simplified schedule & waivers views', () => {
     await user.type(screen.getByLabelText(/team passcode/i), 'secret');
     await user.click(screen.getByRole('button', { name: /view team schedule/i }));
 
-    await user.click(await screen.findByRole('tab', { name: /waivers/i }));
+    await user.click(await screen.findByRole('tab', { name: /team checklist/i }));
     expect(screen.getByText('5 of 11 signed')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /matchups/i })).not.toBeInTheDocument();
 
@@ -102,7 +102,7 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getByText('? = Questionable')).toBeInTheDocument();
   });
 
-  it('renders Availability column next to Waiver with Sent, Partial, Pending badges and summary', () => {
+  it('renders Schedule Sent column next to Waiver with Sent, Partial, Pending badges and summary', () => {
     const withAvailability = {
       ...TEST_SCHEDULE_PAYLOAD,
       waivers: {
@@ -119,14 +119,14 @@ describe('Simplified schedule & waivers views', () => {
     const parsed = parseSchedulePayload(withAvailability, new Date('2026-12-19T20:00:00Z'));
 
     render(<WaiversTable schedule={parsed} />);
-    expect(screen.getByText('3 of 4 signed')).toBeInTheDocument();
+    expect(screen.getByText('Waivers: 3 of 4 signed')).toBeInTheDocument();
     expect(screen.getByText('1 pending')).toBeInTheDocument();
-    expect(screen.getByText('Availability: 2 of 4 sent')).toBeInTheDocument();
+    expect(screen.getByText('Schedule sent: 2 of 4')).toBeInTheDocument();
     expect(screen.getByText('1 partial')).toBeInTheDocument();
     expect(screen.getByText('1 not sent')).toBeInTheDocument();
 
     const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
-    expect(headers).toEqual(['Rank', 'Name', 'Waiver', 'Availability']);
+    expect(headers).toEqual(['Rank', 'Name', 'Waiver', 'Schedule Sent']);
 
     expect(screen.getAllByText('Sent')).toHaveLength(2);
     expect(screen.getByText('Partial')).toBeInTheDocument();

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   CalendarDays,
-  FileCheck2,
+  ClipboardCheck,
   Grid3X3,
   List,
   Loader2,
@@ -166,7 +166,7 @@ export function App() {
             <h1 className="text-lg sm:text-xl print:text-base font-extrabold tracking-tight text-stone-900">
               {schedule.title}
               {activeTab === 'waivers' && (
-                <span className="hidden print:inline font-semibold text-stone-600"> — Waivers</span>
+                <span className="hidden print:inline font-semibold text-stone-600"> — Team Checklist</span>
               )}
             </h1>
             {schedule.captainName && (
@@ -195,7 +195,7 @@ export function App() {
           </p>
 
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            {/* Top Tabs: Schedule | Waivers */}
+            {/* Top Tabs: Schedule | Team Checklist */}
             <div
               role="tablist"
               aria-label="Sheet tabs"
@@ -222,8 +222,8 @@ export function App() {
                   activeTab === 'waivers' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
                 }`}
               >
-                <FileCheck2 className="h-3.5 w-3.5" />
-                <span>Waivers</span>
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                <span>Team Checklist</span>
               </button>
             </div>
 
