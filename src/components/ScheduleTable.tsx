@@ -82,10 +82,6 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
     sections.push({ label: `Roster (${other.length})`, headerClass: 'bg-stone-100 text-stone-800', players: other });
   }
 
-  const hasAnyOppCaptain = schedule.matches.some((m) =>
-    Boolean(m.oppCaptainName || m.oppCaptainPhone)
-  );
-
   return (
     <div className="space-y-3 print:space-y-2">
       <div className="rounded-xl border border-stone-200 bg-white overflow-hidden print:rounded-none print:border-stone-300">
@@ -167,51 +163,6 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                   </td>
                 ))}
               </tr>
-
-              {/* Opp. Captain (only if present) */}
-              {hasAnyOppCaptain && (
-                <tr className="border-b border-stone-100 bg-white">
-                  <th
-                    colSpan={2}
-                    className="sticky left-0 z-20 bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r border-stone-200 sticky-col-shadow"
-                  >
-                    Opp. Captain
-                  </th>
-                  {schedule.matches.map((match) => (
-                    <td
-                      key={match.colIndex}
-                      className={`px-2 py-1.5 text-center tabular-nums text-[11px] border-r border-stone-100 last:border-r-0 ${
-                        match.changedFields.includes('Opp. Captain Phone')
-                          ? 'bg-[#fef08a] text-amber-950 font-semibold'
-                          : 'text-stone-600'
-                      }`}
-                    >
-                      {match.oppCaptainName || match.oppCaptainPhone ? (
-                        <div className="leading-tight">
-                          {match.oppCaptainName && (
-                            <div
-                              title={match.oppCaptainName}
-                              className="font-medium text-stone-700 max-w-[108px] print:max-w-none print:whitespace-normal mx-auto truncate"
-                            >
-                              {match.oppCaptainName}
-                            </div>
-                          )}
-                          {match.oppCaptainPhone && (
-                            <a
-                              href={`tel:${match.oppCaptainPhone.replace(/[^\d+]/g, '')}`}
-                              className="block hover:text-[#c84b31] hover:underline"
-                            >
-                              {match.oppCaptainPhone}
-                            </a>
-                          )}
-                        </div>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              )}
 
               {/* Location */}
               <tr className="border-b border-stone-200 bg-[#e6f3f8]/60">

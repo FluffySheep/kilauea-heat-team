@@ -4,11 +4,7 @@ import {
   getMatchAvailabilitySummary,
   isGreenHighlight,
   isYellowHighlight,
-  parseLineWinPcts,
-  parseMatchupsSheet,
-  parseOppCaptainCell,
   parseSchedulePayload,
-  parseSuggestedLineup,
   parseWaiverAndName,
   parseWaiversSheet,
 } from '../sheetParser';
@@ -79,42 +75,6 @@ describe('classifyAvailabilityCell', () => {
   });
 });
 
-describe('parseOppCaptainCell', () => {
-  it('splits opposing captain name and phone across formats', () => {
-    expect(parseOppCaptainCell('Avery L Grant\n808-555-0141')).toEqual({
-      name: 'Avery L Grant',
-      phone: '808-555-0141',
-    });
-    expect(parseOppCaptainCell('Avery L Grant · 808-555-0141')).toEqual({
-      name: 'Avery L Grant',
-      phone: '808-555-0141',
-    });
-    expect(parseOppCaptainCell('808-555-0141')).toEqual({
-      name: '',
-      phone: '808-555-0141',
-    });
-    expect(parseOppCaptainCell('Avery L Grant')).toEqual({
-      name: 'Avery L Grant',
-      phone: '',
-    });
-    expect(parseOppCaptainCell('')).toEqual({
-      name: '',
-      phone: '',
-    });
-  });
-});
-
-describe('parseLineWinPcts', () => {
-  it('parses per-line win % strings across newlines and handles empty inputs', () => {
-    expect(parseLineWinPcts('L1: 55%\nL2: 45%\nL3: 90%*')).toEqual([
-      { lineNumber: 1, label: '55%', winPct: 55, tier: 'favorite' },
-      { lineNumber: 2, label: '45%', winPct: 45, tier: 'toss-up' },
-      { lineNumber: 3, label: '90%*', winPct: 90, tier: 'strong-favorite' },
-    ]);
-    expect(parseLineWinPcts('')).toEqual([]);
-  });
-});
-
 describe('parseSchedulePayload', () => {
   it('parses the 21x17 schedule structure including yellow schedule changes, groups, and legend', () => {
     const parsed = parseSchedulePayload(
@@ -125,7 +85,6 @@ describe('parseSchedulePayload', () => {
     expect(parsed.title).toContain('2027');
     expect(parsed.seasonYear).toBe(2027);
     expect(parsed.captainName).toBe('Alex Rivera');
-    expect(parsed.captainPhone).toBe('808-555-0100');
     expect(parsed.matches).toHaveLength(14);
 
     // First week is Jan 3, 2027 (Sunday) and flagged as next match in Dec 2026
@@ -133,17 +92,6 @@ describe('parseSchedulePayload', () => {
       dateLabel: '3-Jan',
       isoDate: '2027-01-03',
       weekdayLabel: 'Sun',
-      oppCaptainName: 'Avery Grant',
-      oppCaptainPhone: '808-555-0141',
-      powerRankLabel: '#1',
-      winPct: 42,
-      winPctLabel: '42%',
-      matchupTier: 'underdog',
-      lineWinPcts: [
-        { lineNumber: 1, label: '55%', winPct: 55, tier: 'favorite' },
-        { lineNumber: 2, label: '45%', winPct: 45, tier: 'toss-up' },
-        { lineNumber: 3, label: '54%', winPct: 54, tier: 'favorite' },
-      ],
       isNext: true,
       isPast: false,
       hasScheduleChange: false,
@@ -156,9 +104,6 @@ describe('parseSchedulePayload', () => {
     // Week 4 (24-Jan) is marked BYE
     expect(parsed.matches[3]).toMatchObject({
       isBye: true,
-      winPct: null,
-      winPctLabel: '',
-      lineWinPcts: [],
     });
 
     // Roster split: 5 women, 6 men
@@ -206,6 +151,34 @@ describe('parseSchedulePayload', () => {
     });
   });
 
+  it('omits phone numbers, opposing captain info, and row 0 win % even if present in raw payload', () => {
+    const rawWithPrivateFields = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: TEST_SCHEDULE_PAYLOAD.rows.map((row, idx) => {
+        if (idx === 0) {
+          return ['Sample 7.0 Mixed 18+ 2027', '', 'Line Win%', 'L1: 55%\nL2: 45%\nL3: 54%', ...row.slice(4)];
+        }
+        if (idx === 2) {
+          return ['Cell #', '808-555-0100', ...row.slice(2)];
+        }
+        if (idx === 4) {
+          return ['', 'Opp. Captain', '', 'Avery Grant\n808-555-0141', ...row.slice(4)];
+        }
+        return row;
+      }),
+    };
+
+    const parsed = parseSchedulePayload(rawWithPrivateFields, new Date('2026-12-19T20:00:00Z'));
+    const serialized = JSON.stringify(parsed);
+    expect(serialized).not.toContain('808-555-0100');
+    expect(serialized).not.toContain('808-555-0141');
+    expect(serialized).not.toContain('Avery Grant');
+    expect(serialized).not.toContain('Line Win%');
+    expect(serialized).not.toContain('55%');
+    expect(parsed.matches[0].time).toBe('9:00 AM');
+    expect(parsed.matches[0].vsTeam).toBe('Team Alpha');
+  });
+
   it('handles sparse/empty season template (before times/opponents are entered) and extra playoff columns', () => {
     const sparse = {
       updatedAt: '2026-12-19T18:00:00Z',
@@ -214,9 +187,9 @@ describe('parseSchedulePayload', () => {
       rows: [
         ['Team Test 2027'],
         ['Captain', 'Pat', 'Date', '3-Jan', '10-Jan', '11-Apr'],
-        ['Cell #', '808-555-0199', 'Time'],
+        ['', '', 'Time'],
         ['', '', 'Vs Team'],
-        ['', 'Opp. Cpt Phone #'],
+        ['', ''],
         ['Rank', 'Waiver / Name', 'Location'],
         ['3.5', '✅ Player One'],
         [],
@@ -227,7 +200,7 @@ describe('parseSchedulePayload', () => {
       backgrounds: [
         ['#ffffff'],
         ['#ffffff', '#ffffff', '#ffffff', '#ffffff', '#ffffff', '#fff2cc'],
-        ['#ffffff', '#ffff00'],
+        ['#ffffff', '#ffffff'],
         [],
         [],
         ['#b6dde8', '#b6dde8', '#b6dde8'],
@@ -248,33 +221,6 @@ describe('parseSchedulePayload', () => {
     expect(parsed.players).toHaveLength(2);
     expect(parsed.players[0].group).toBe('women');
     expect(parsed.players[1].group).toBe('men');
-    expect(parsed.hasMatchupsSheet).toBe(false);
-    expect(parsed.matchups).toBeNull();
-  });
-
-  it('parses Team Matchups tab including court pairings, tiers, and rotation win%', () => {
-    const lineup = parseSuggestedLineup('#1D: Alex/Claire | #2D: Daniel/Maya | #3D: Devon/Hannah (62%)');
-    expect(lineup.winPctLabel).toBe('62%');
-    expect(lineup.courts).toEqual([
-      { court: '#1D', pair: 'Alex/Claire' },
-      { court: '#2D', pair: 'Daniel/Maya' },
-      { court: '#3D', pair: 'Devon/Hannah' },
-    ]);
-
-    const { matchups, hasMatchupsSheet } = parseMatchupsSheet(TEST_SCHEDULE_PAYLOAD.matchups);
-    expect(hasMatchupsSheet).toBe(true);
-    expect(matchups?.entries).toHaveLength(4);
-    expect(matchups?.entries[0]).toMatchObject({
-      opponent: 'Team Delta',
-      powerRank: 7,
-      tier: 'strong-favorite',
-      winPct: 81,
-      isTwoLineAlert: true,
-    });
-    expect(matchups?.entries[0].rotationLineup.winPctLabel).toBe('66%');
-    expect(matchups?.entries[1].keyPairs).toHaveLength(2);
-    expect(matchups?.entries[2].tier).toBe('toss-up');
-    expect(matchups?.entries[3].tier).toBe('underdog');
   });
 
   it('parses optional Availability column in Waivers sheet and defaults to unknown when absent', () => {

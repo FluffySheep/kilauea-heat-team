@@ -148,26 +148,6 @@ export function MatchList({ schedule }: MatchListProps) {
                   >
                     {match.location || 'Location TBD'}
                   </span>
-                  {(match.oppCaptainName || match.oppCaptainPhone) && (
-                    <>
-                      <span className="text-stone-300">·</span>
-                      <span className="text-stone-700">
-                        Opp. Cpt:{' '}
-                        {match.oppCaptainName && (
-                          <span className="font-medium">{match.oppCaptainName}</span>
-                        )}
-                        {match.oppCaptainName && match.oppCaptainPhone && ' · '}
-                        {match.oppCaptainPhone && (
-                          <a
-                            href={`tel:${match.oppCaptainPhone.replace(/[^\d+]/g, '')}`}
-                            className="hover:text-[#c84b31] hover:underline"
-                          >
-                            {match.oppCaptainPhone}
-                          </a>
-                        )}
-                      </span>
-                    </>
-                  )}
                 </div>
               )}
 

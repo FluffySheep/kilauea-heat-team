@@ -15,7 +15,7 @@ describe('Simplified schedule & waivers views', () => {
     new Date('2026-12-19T20:00:00Z')
   );
 
-  it('renders ScheduleTable with clean Name column (no waiver icons), no Line Win % row, Opp. Captain, no <= 7.0 Lines row, and legend', () => {
+  it('renders ScheduleTable with clean Name column (no waiver icons), no Line Win % row, no Opp. Captain row, no tel links, no <= 7.0 Lines row, and legend', () => {
     const { container } = render(<ScheduleTable schedule={schedule} />);
     expect(container.querySelector('.print-schedule-table')).toBeInTheDocument();
     expect(screen.getByText('Name')).toBeInTheDocument();
@@ -25,13 +25,8 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.queryByText('≤ 7.0 Lines')).not.toBeInTheDocument();
     expect(screen.queryByText('Line Win %')).not.toBeInTheDocument();
     expect(screen.queryByText('Win %')).not.toBeInTheDocument();
-    expect(screen.queryByText('55%')).not.toBeInTheDocument();
-    expect(screen.queryByText('45%')).not.toBeInTheDocument();
-    expect(screen.queryByText('54%')).not.toBeInTheDocument();
-    expect(screen.queryByText('90%*')).not.toBeInTheDocument();
-    expect(screen.getByText('Opp. Captain')).toBeInTheDocument();
-    expect(screen.getAllByText('Avery Grant').length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: '808-555-0141' }).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Opp. Captain')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('a[href^="tel:"]')).toHaveLength(0);
     expect(screen.getAllByText('Line 1')[0]).toHaveClass('bg-emerald-600');
     expect(screen.getAllByText('Line 2')[0]).toHaveClass('bg-blue-600');
     expect(screen.getAllByText('Line 3')[0]).toHaveClass('bg-violet-600');
@@ -39,13 +34,11 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getByText('Yellow = Schedule change')).toBeInTheDocument();
   });
 
-  it('renders MatchList with Schedule Change tag, opposing captain name, no per-line win %, and <= 7.0 line count', () => {
-    render(<MatchList schedule={schedule} />);
+  it('renders MatchList with Schedule Change tag, no opposing captain or tel links, no per-line win %, and <= 7.0 line count', () => {
+    const { container } = render(<MatchList schedule={schedule} />);
     expect(screen.getByText('Schedule Change')).toBeInTheDocument();
-    expect(screen.getAllByText('Avery Grant').length).toBeGreaterThan(0);
-    expect(screen.queryByText('L1 55%')).not.toBeInTheDocument();
-    expect(screen.queryByText('L2 45%')).not.toBeInTheDocument();
-    expect(screen.queryByText('L3 54%')).not.toBeInTheDocument();
+    expect(screen.queryByText(/opp\. cpt/i)).not.toBeInTheDocument();
+    expect(container.querySelectorAll('a[href^="tel:"]')).toHaveLength(0);
     expect(screen.getAllByText('3/3 lines set').length).toBeGreaterThan(0);
     expect(screen.getByText('1/3 lines ≤ 7.0')).toBeInTheDocument();
   });
@@ -64,13 +57,14 @@ describe('Simplified schedule & waivers views', () => {
     vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 
-    render(<App />);
+    const { container } = render(<App />);
     await user.type(screen.getByLabelText(/team passcode/i), 'secret');
     await user.click(screen.getByRole('button', { name: /view team schedule/i }));
 
     await user.click(await screen.findByRole('tab', { name: /team checklist/i }));
     expect(screen.getByText('5 of 11 signed')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /matchups/i })).not.toBeInTheDocument();
+    expect(container.querySelectorAll('a[href^="tel:"]')).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: /print/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);

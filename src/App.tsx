@@ -150,7 +150,6 @@ export function App() {
     );
   }
 
-  const cleanCaptainPhone = schedule.captainPhone.replace(/[^\d+]/g, '');
   const printedDate = new Intl.DateTimeFormat('en-US', {
     timeZone: schedule.timeZone,
     month: 'short',
@@ -175,17 +174,6 @@ export function App() {
                 <span className="font-semibold text-stone-700 print:text-stone-900">
                   {schedule.captainName}
                 </span>
-                {cleanCaptainPhone && (
-                  <>
-                    {' · '}
-                    <a
-                      href={`tel:${cleanCaptainPhone}`}
-                      className="font-semibold text-[#c84b31] hover:underline print:text-stone-900 print:no-underline"
-                    >
-                      {schedule.captainPhone}
-                    </a>
-                  </>
-                )}
               </p>
             )}
           </div>
