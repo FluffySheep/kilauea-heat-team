@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import type { ParsedSchedule, WaiverEntry } from '../types/schedule';
 
@@ -65,9 +64,17 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
     });
   }
 
+  const useTwoColPrint = sections.length >= 2;
+
   return (
-    <div className={`space-y-3 ${hasAvailability || hasNotes ? 'max-w-3xl' : 'max-w-2xl'}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 tabular-nums px-1">
+    <div
+      className={`space-y-3 print:space-y-1.5 print:max-w-none ${hasAvailability || hasNotes ? 'max-w-3xl' : 'max-w-2xl'}`}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 tabular-nums px-1 print:gap-x-2 print:text-[9.5px] print:text-stone-800 print:px-0">
+        <span className="hidden print:inline font-extrabold uppercase tracking-wide text-stone-900">
+          Team Checklist
+        </span>
+        <span className="hidden print:inline text-stone-300" aria-hidden="true">·</span>
         <span className="font-bold text-stone-900">
           {hasAvailability ? `Waivers: ${signedCount} of ${waivers.length} signed` : `${signedCount} of ${waivers.length} signed`}
         </span>
@@ -90,10 +97,20 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
         )}
       </div>
 
-      <div className="rounded-xl border border-stone-200 bg-white overflow-hidden print:rounded-none print:border-stone-300">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
+      <div
+        className={`rounded-xl border border-stone-200 bg-white overflow-hidden print:rounded-none ${
+          useTwoColPrint
+            ? 'print:border-0 print:bg-transparent print:overflow-visible'
+            : 'print:border-stone-300'
+        }`}
+      >
+        <div className="overflow-x-auto print-table-wrap">
+          <table
+            className={`w-full border-collapse text-left text-xs print-waivers-table ${
+              useTwoColPrint ? 'print-waivers-two-col' : ''
+            }`}
+          >
+            <thead className={useTwoColPrint ? 'print:hidden' : ''}>
               <tr className="bg-stone-50 border-b border-stone-200 text-stone-600">
                 <th className="px-2 sm:px-3 py-2 font-bold w-10 sm:w-14 text-center">Rank</th>
                 <th className="px-2 sm:px-3 py-2 font-bold">Name</th>
@@ -106,72 +123,94 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
                 {hasNotes && <th className="px-2 sm:px-3 py-2 font-bold">Notes</th>}
               </tr>
             </thead>
-            <tbody>
-              {sections.map((section) => (
-                <Fragment key={section.label}>
-                  <tr className={`border-y border-stone-200/80 ${section.headerClass}`}>
+            {sections.map((section) => (
+              <tbody key={section.label} className="print-waivers-section">
+                <tr className={`border-y border-stone-200/80 ${section.headerClass}`}>
+                  {useTwoColPrint ? (
+                    <>
+                      <td
+                        colSpan={2}
+                        className="px-2 sm:px-3 py-1 font-bold text-[11px] uppercase tracking-wide"
+                      >
+                        {section.label}
+                      </td>
+                      <td className="px-2 sm:px-3 py-1 text-right font-semibold text-[10px] uppercase tracking-wide opacity-80 whitespace-nowrap">
+                        <span className="hidden print:inline">Waiver</span>
+                      </td>
+                      {hasAvailability && (
+                        <td className="px-2 sm:px-3 py-1 text-right font-semibold text-[10px] uppercase tracking-wide opacity-80 whitespace-nowrap">
+                          <span className="hidden print:inline">Schedule Sent</span>
+                        </td>
+                      )}
+                      {hasNotes && (
+                        <td className="px-2 sm:px-3 py-1 font-semibold text-[10px] uppercase tracking-wide opacity-80">
+                          <span className="hidden print:inline">Notes</span>
+                        </td>
+                      )}
+                    </>
+                  ) : (
                     <td
                       colSpan={colCount}
                       className="px-2 sm:px-3 py-1 font-bold text-[11px] uppercase tracking-wide"
                     >
                       {section.label}
                     </td>
-                  </tr>
-                  {section.rows.map((entry) => (
-                    <tr key={entry.id} className="border-b border-stone-100 last:border-b-0">
-                      <td className="px-2 sm:px-3 py-2.5 text-center font-semibold text-stone-600 tabular-nums">
-                        {entry.rank || '—'}
-                      </td>
-                      <td className="px-2 sm:px-3 py-2.5 font-medium text-stone-900 whitespace-nowrap">
-                        {entry.name}
-                      </td>
+                  )}
+                </tr>
+                {section.rows.map((entry) => (
+                  <tr key={entry.id} className="border-b border-stone-100 last:border-b-0">
+                    <td className="px-2 sm:px-3 py-2.5 text-center font-semibold text-stone-600 tabular-nums">
+                      {entry.rank || '—'}
+                    </td>
+                    <td className="px-2 sm:px-3 py-2.5 font-medium text-stone-900 whitespace-nowrap">
+                      {entry.name}
+                    </td>
+                    <td className="px-2 sm:px-3 py-2.5 text-right whitespace-nowrap">
+                      {entry.status === 'signed' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-0.5 font-semibold text-emerald-700 whitespace-nowrap print:px-1.5 print:py-0 print:text-[8.5px] print:gap-0.5">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5" />
+                          <span>{entry.statusLabel}</span>
+                        </span>
+                      ) : entry.status === 'missing' ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 sm:px-2.5 py-0.5 font-semibold text-red-700 whitespace-nowrap print:px-1.5 print:py-0 print:text-[8.5px] print:gap-0.5">
+                          <XCircle className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5" />
+                          <span>{entry.statusLabel}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-stone-100 px-2 sm:px-2.5 py-0.5 font-semibold text-stone-700 whitespace-nowrap print:px-1.5 print:py-0 print:text-[8.5px] print:gap-0.5">
+                          {entry.statusLabel}
+                        </span>
+                      )}
+                    </td>
+                    {hasAvailability && (
                       <td className="px-2 sm:px-3 py-2.5 text-right whitespace-nowrap">
-                        {entry.status === 'signed' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-0.5 font-semibold text-emerald-700 whitespace-nowrap">
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                            <span>{entry.statusLabel}</span>
+                        {entry.availabilityStatus === 'sent' ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-0.5 font-semibold text-emerald-700 whitespace-nowrap print:px-1.5 print:py-0 print:text-[8.5px] print:gap-0.5">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5" />
+                            <span>{entry.availabilityLabel}</span>
                           </span>
-                        ) : entry.status === 'missing' ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 sm:px-2.5 py-0.5 font-semibold text-red-700 whitespace-nowrap">
-                            <XCircle className="h-3.5 w-3.5 shrink-0" />
-                            <span>{entry.statusLabel}</span>
+                        ) : entry.availabilityStatus === 'partial' ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 sm:px-2.5 py-0.5 font-semibold text-amber-800 whitespace-nowrap print:px-1.5 print:py-0 print:text-[8.5px] print:gap-0.5">
+                            <Clock className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5" />
+                            <span>{entry.availabilityLabel}</span>
+                          </span>
+                        ) : entry.availabilityStatus === 'pending' ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 sm:px-2.5 py-0.5 font-semibold text-red-700 whitespace-nowrap print:px-1.5 print:py-0 print:text-[8.5px] print:gap-0.5">
+                            <XCircle className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5" />
+                            <span>{entry.availabilityLabel}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-full bg-stone-100 px-2 sm:px-2.5 py-0.5 font-semibold text-stone-700 whitespace-nowrap">
-                            {entry.statusLabel}
+                          <span className="inline-flex items-center rounded-full bg-stone-100 px-2 sm:px-2.5 py-0.5 font-semibold text-stone-700 whitespace-nowrap print:px-1.5 print:py-0 print:text-[8.5px] print:gap-0.5">
+                            {entry.availabilityLabel || '—'}
                           </span>
                         )}
                       </td>
-                      {hasAvailability && (
-                        <td className="px-2 sm:px-3 py-2.5 text-right whitespace-nowrap">
-                          {entry.availabilityStatus === 'sent' ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-0.5 font-semibold text-emerald-700 whitespace-nowrap">
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                              <span>{entry.availabilityLabel}</span>
-                            </span>
-                          ) : entry.availabilityStatus === 'partial' ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 sm:px-2.5 py-0.5 font-semibold text-amber-800 whitespace-nowrap">
-                              <Clock className="h-3.5 w-3.5 shrink-0" />
-                              <span>{entry.availabilityLabel}</span>
-                            </span>
-                          ) : entry.availabilityStatus === 'pending' ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 sm:px-2.5 py-0.5 font-semibold text-red-700 whitespace-nowrap">
-                              <XCircle className="h-3.5 w-3.5 shrink-0" />
-                              <span>{entry.availabilityLabel}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full bg-stone-100 px-2 sm:px-2.5 py-0.5 font-semibold text-stone-700 whitespace-nowrap">
-                              {entry.availabilityLabel || '—'}
-                            </span>
-                          )}
-                        </td>
-                      )}
-                      {hasNotes && <td className="px-2 sm:px-3 py-2.5 text-stone-600">{entry.notes}</td>}
-                    </tr>
-                  ))}
-                </Fragment>
-              ))}
-            </tbody>
+                    )}
+                    {hasNotes && <td className="px-2 sm:px-3 py-2.5 text-stone-600">{entry.notes}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
           </table>
         </div>
       </div>

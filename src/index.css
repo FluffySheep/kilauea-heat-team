@@ -69,18 +69,52 @@
     width: 100% !important;
     table-layout: auto !important;
     font-size: 9px !important;
-    line-height: 1.25 !important;
+    line-height: 1.2 !important;
   }
 
   .print-schedule-table th,
   .print-schedule-table td {
     position: static !important;
     min-width: 0 !important;
-    padding: 3px 4px !important;
+    padding: 2.5px 4px !important;
     border-color: #d6d3d1 !important;
   }
 
   .print-schedule-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-waivers-table {
+    width: 100% !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+
+  .print-waivers-table th,
+  .print-waivers-table td {
+    padding: 2.5px 5px !important;
+    border-color: #d6d3d1 !important;
+  }
+
+  .print-waivers-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-waivers-table.print-waivers-two-col {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    align-items: start !important;
+  }
+
+  .print-waivers-table.print-waivers-two-col > tbody.print-waivers-section {
+    display: table !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border: 1px solid #d6d3d1 !important;
+    background: #ffffff !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

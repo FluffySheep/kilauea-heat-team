@@ -160,16 +160,13 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#fafaf9] text-stone-900 print:min-h-0 print:bg-white">
       <header className="bg-white border-b border-stone-200 print:border-stone-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 print:px-0 print:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 print:px-0 print:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-baseline print:justify-between gap-3">
           <div>
-            <h1 className="text-lg sm:text-xl print:text-base font-extrabold tracking-tight text-stone-900">
+            <h1 className="text-lg sm:text-xl print:text-sm font-extrabold tracking-tight text-stone-900">
               {schedule.title}
-              {activeTab === 'waivers' && (
-                <span className="hidden print:inline font-semibold text-stone-600"> — Team Checklist</span>
-              )}
             </h1>
             {schedule.captainName && (
-              <p className="text-xs text-stone-500 mt-0.5 tabular-nums print:text-stone-700">
+              <p className="text-xs text-stone-500 mt-0.5 tabular-nums print:text-[10px] print:text-stone-700">
                 Captain:{' '}
                 <span className="font-semibold text-stone-700 print:text-stone-900">
                   {schedule.captainName}
@@ -178,7 +175,7 @@ export function App() {
             )}
           </div>
 
-          <p className="hidden print:block text-[10px] text-stone-500 tabular-nums">
+          <p className="hidden print:block text-[9.5px] text-stone-500 tabular-nums">
             Printed {printedDate}
           </p>
 
@@ -245,7 +242,7 @@ export function App() {
               type="button"
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-700 cursor-pointer"
-              title="Print"
+              title="Print schedule and team checklist"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Print</span>
@@ -274,7 +271,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4 print:max-w-none print:px-0 print:py-2">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4 print:max-w-none print:px-0 print:py-1.5 print:space-y-2.5">
         {refreshError && (
           <div
             role="alert"
@@ -285,20 +282,32 @@ export function App() {
           </div>
         )}
 
-        {activeTab === 'schedule' ? (
-          <>
-            <div className={viewMode === 'grid' ? 'block' : 'hidden print:block'}>
-              <ScheduleTable schedule={schedule} />
-            </div>
+        <div
+          data-testid="print-schedule-section"
+          className={
+            activeTab === 'schedule' && viewMode === 'grid' ? 'block' : 'hidden print:block'
+          }
+        >
+          <ScheduleTable schedule={schedule} />
+        </div>
 
-            {viewMode === 'list' && (
-              <div className="print:hidden">
-                <MatchList schedule={schedule} />
-              </div>
-            )}
-          </>
-        ) : (
-          <WaiversTable schedule={schedule} />
+        {activeTab === 'schedule' && viewMode === 'list' && (
+          <div className="print:hidden">
+            <MatchList schedule={schedule} />
+          </div>
+        )}
+
+        {(activeTab === 'waivers' || schedule.waivers.length > 0) && (
+          <div
+            data-testid="print-waivers-section"
+            className={
+              activeTab === 'waivers'
+                ? 'block print:break-inside-avoid'
+                : 'hidden print:block print:break-inside-avoid'
+            }
+          >
+            <WaiversTable schedule={schedule} />
+          </div>
         )}
       </main>
     </div>

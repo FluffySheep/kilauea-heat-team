@@ -44,7 +44,7 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
     return (
       <span
         title="Not available"
-        className="inline-block rounded bg-red-50 text-red-700 px-1.5 py-0.5 text-xs font-bold"
+        className="inline-block rounded bg-red-50 text-red-700 px-1.5 py-0.5 text-xs font-bold print:px-1 print:py-0 print:text-[8.5px]"
       >
         {cell.label}
       </span>
@@ -54,7 +54,7 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
     return (
       <span
         title="Questionable / Tentative"
-        className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 text-xs font-bold"
+        className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 text-xs font-bold print:px-1 print:py-0 print:text-[8.5px]"
       >
         {cell.label}
       </span>
@@ -62,7 +62,7 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
   }
   return (
     <span
-      className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold ${getLinePillClasses(cell.label)}`}
+      className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold print:px-1 print:py-0 print:text-[8.5px] print:whitespace-nowrap ${getLinePillClasses(cell.label)}`}
     >
       {cell.label}
     </span>
@@ -83,7 +83,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
   }
 
   return (
-    <div className="space-y-3 print:space-y-2">
+    <div className="space-y-3 print:space-y-1.5">
       <div className="rounded-xl border border-stone-200 bg-white overflow-hidden print:rounded-none print:border-stone-300">
         <div className="overflow-x-auto matrix-scroll print-table-wrap">
           <table className="w-full border-collapse text-left text-xs print-schedule-table">

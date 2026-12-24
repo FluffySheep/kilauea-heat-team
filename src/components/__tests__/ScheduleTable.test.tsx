@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ScheduleTable } from '../ScheduleTable';
@@ -10,6 +10,14 @@ import * as api from '../../lib/api';
 import { App } from '../../App';
 
 describe('Simplified schedule & waivers views', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const schedule = parseSchedulePayload(
     TEST_SCHEDULE_PAYLOAD,
     new Date('2026-12-19T20:00:00Z')
@@ -125,5 +133,105 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getAllByText('Sent')).toHaveLength(2);
     expect(screen.getByText('Partial')).toBeInTheDocument();
     expect(screen.getAllByText('Pending')).toHaveLength(2);
+  });
+
+  it('includes Waivers and Schedule Sent/Notes for print while on the Schedule tab', async () => {
+    const user = userEvent.setup();
+    const withNotes = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      waivers: {
+        sheetName: 'Waivers',
+        rows: [
+          ['Group', 'Rank', 'Name', 'Waiver', 'Availability', 'Notes'],
+          ['Women', '3.5', 'Maya Tanaka', '❌ Pending', '⏳ Partial', 'Out week 2'],
+          ['Men', '4.0', 'Alex Rivera', '✅ Signed', '✅ Sent', 'Available all'],
+        ],
+      },
+    };
+    vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
+    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(withNotes);
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    render(<App />);
+    await user.type(screen.getByLabelText(/team passcode/i), 'secret');
+    await user.click(screen.getByRole('button', { name: /view team schedule/i }));
+
+    const scheduleSection = await screen.findByTestId('print-schedule-section');
+    const waiversSection = screen.getByTestId('print-waivers-section');
+    expect(scheduleSection).toHaveClass('block');
+    expect(waiversSection).toHaveClass('hidden', 'print:block', 'print:break-inside-avoid');
+    expect(waiversSection).toHaveTextContent('Waivers: 1 of 2 signed');
+    expect(waiversSection).toHaveTextContent('Schedule sent: 1 of 2');
+    expect(waiversSection).toHaveTextContent('Out week 2');
+    expect(waiversSection).toHaveTextContent('Available all');
+
+    await user.click(screen.getByRole('button', { name: /print/i }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps Schedule section mounted for print while on the Team Checklist tab', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
+    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
+
+    render(<App />);
+    await user.type(screen.getByLabelText(/team passcode/i), 'secret');
+    await user.click(screen.getByRole('button', { name: /view team schedule/i }));
+
+    await user.click(await screen.findByRole('tab', { name: /team checklist/i }));
+    const scheduleSection = screen.getByTestId('print-schedule-section');
+    const waiversSection = screen.getByTestId('print-waivers-section');
+    expect(scheduleSection).toHaveClass('hidden', 'print:block');
+    expect(waiversSection).toHaveClass('block', 'print:break-inside-avoid');
+    expect(scheduleSection).toHaveTextContent('X = Not available');
+    vi.restoreAllMocks();
+  });
+
+  it('omits empty waivers section on Schedule tab when no waivers are present', async () => {
+    const user = userEvent.setup();
+    const withoutWaivers = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: TEST_SCHEDULE_PAYLOAD.rows.map((row) => [...row]),
+      waivers: null,
+    };
+    vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
+    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(withoutWaivers);
+
+    render(<App />);
+    await user.type(screen.getByLabelText(/team passcode/i), 'secret');
+    await user.click(screen.getByRole('button', { name: /view team schedule/i }));
+
+    await screen.findByTestId('print-schedule-section');
+    expect(screen.queryByTestId('print-waivers-section')).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it('renders two-column print tbody structure with preserved single thead in WaiversTable', () => {
+    const withAvailability = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      waivers: {
+        sheetName: 'Waivers',
+        rows: [
+          ['Group', 'Rank', 'Name', 'Waiver', 'Availability'],
+          ['Women', '3.5', 'Maya Tanaka', '❌ Pending', '❌ Pending'],
+          ['Men', '4.0', 'Alex Rivera', '✅ Signed', '✅ Sent'],
+        ],
+      },
+    };
+    const parsed = parseSchedulePayload(withAvailability, new Date('2026-12-19T20:00:00Z'));
+
+    const { container } = render(<WaiversTable schedule={parsed} />);
+    const table = container.querySelector('table.print-waivers-table.print-waivers-two-col');
+    expect(table).toBeInTheDocument();
+    expect(table?.querySelectorAll('thead')).toHaveLength(1);
+    expect(table?.querySelector('thead')).toHaveClass('print:hidden');
+    expect(table?.querySelectorAll('tbody.print-waivers-section')).toHaveLength(2);
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Rank',
+      'Name',
+      'Waiver',
+      'Schedule Sent',
+    ]);
   });
 });
