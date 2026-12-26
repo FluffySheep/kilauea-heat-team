@@ -1,8 +1,9 @@
 /**
- * Kilauea Heat 7.0 Mixed 18+ 2027 — Read-Only Schedule & Waivers JSON Endpoint
+ * Kilauea Heat 7.0 Mixed 18+ 2027 — Read-Only Schedule, Waivers & Balls JSON Endpoint
  *
  * Attach this script to the team Google Sheet (Extensions -> Apps Script).
- * It ONLY reads the "Schedule" tab (sheetId 1781350520) and the "Waivers" tab (sheetId 1917982769).
+ * It ONLY reads the "Schedule" tab (sheetId 1781350520), the "Waivers" tab (sheetId 1917982769),
+ * and the "Balls" tab (sheetId 340546786).
  * It NEVER accesses "Team Matchups", "Scouting", "My Team Statistics", "Contacts", or "Raw_*" tabs.
  *
  * Privacy sanitization (enforced server-side before returning JSON):
@@ -24,6 +25,8 @@ const SCHEDULE_SHEET_ID = 1781350520;
 const SCHEDULE_SHEET_FALLBACK_NAME = 'Schedule';
 const WAIVERS_SHEET_ID = 1917982769;
 const WAIVERS_SHEET_FALLBACK_NAME = 'Waivers';
+const BALLS_SHEET_ID = 340546786;
+const BALLS_SHEET_FALLBACK_NAME = 'Balls';
 
 const PHONE_REGEX = /(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g;
 
@@ -84,6 +87,21 @@ function doGet(e) {
     };
   }
 
+  const ballsSheet =
+    ss.getSheets().find(function (s) {
+      return s.getSheetId() === BALLS_SHEET_ID;
+    }) || ss.getSheetByName(BALLS_SHEET_FALLBACK_NAME);
+  let ballsPayload = null;
+
+  if (ballsSheet) {
+    const ballsRange = ballsSheet.getDataRange();
+    ballsPayload = {
+      sheetName: ballsSheet.getName(),
+      rows: sanitizeRowsPhoneText_(ballsRange.getDisplayValues()),
+      backgrounds: ballsRange.getBackgrounds(),
+    };
+  }
+
   return jsonResponse({
     ok: true,
     updatedAt: new Date().toISOString(),
@@ -92,6 +110,7 @@ function doGet(e) {
     rows: sanitizedSchedule.rows,
     backgrounds: sanitizedSchedule.backgrounds,
     waivers: waiversPayload,
+    balls: ballsPayload,
   });
 }
 

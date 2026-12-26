@@ -1,6 +1,6 @@
 # Google Apps Script Setup Guide (~2 minutes)
 
-This Apps Script serves **only** the `Schedule` tab (`gid=1781350520`) and the `Waivers` tab (`gid=1917982769`) as JSON after checking your shared team passcode on Google's servers. Before responding, `Code.gs` strips:
+This Apps Script serves **only** the `Schedule` tab (`gid=1781350520`), the `Waivers` tab (`gid=1917982769`), and the `Balls` tab (`gid=340546786`) as JSON after checking your shared team passcode on Google's servers. Before responding, `Code.gs` strips:
 - All phone numbers (including your captain cell #)
 - The entire opposing captain row (names and phone numbers)
 - Row 1 scouting / per-line win % stats (columns `C+`)

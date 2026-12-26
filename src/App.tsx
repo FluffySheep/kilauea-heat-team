@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   CalendarDays,
+  CircleDot,
   ClipboardCheck,
   Grid3X3,
   List,
@@ -22,9 +23,10 @@ import { PasscodeGate } from './components/PasscodeGate';
 import { ScheduleTable } from './components/ScheduleTable';
 import { MatchList } from './components/MatchList';
 import { WaiversTable } from './components/WaiversTable';
+import { BallsTracker } from './components/BallsTracker';
 
 const STORAGE_PASSCODE_KEY = 'kh_team_passcode';
-type ActiveTab = 'schedule' | 'waivers';
+type ActiveTab = 'schedule' | 'waivers' | 'balls';
 type ScheduleViewMode = 'grid' | 'list';
 
 function getDefaultView(): ScheduleViewMode {
@@ -210,6 +212,18 @@ export function App() {
                 <ClipboardCheck className="h-3.5 w-3.5" />
                 <span>Team Checklist</span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'balls'}
+                onClick={() => setActiveTab('balls')}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 transition cursor-pointer ${
+                  activeTab === 'balls' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                }`}
+              >
+                <CircleDot className="h-3.5 w-3.5" />
+                <span>Balls</span>
+              </button>
             </div>
 
             {/* Grid | List switcher (Schedule tab only) */}
@@ -307,6 +321,12 @@ export function App() {
             }
           >
             <WaiversTable schedule={schedule} />
+          </div>
+        )}
+
+        {activeTab === 'balls' && (
+          <div className="print:hidden">
+            <BallsTracker schedule={schedule} />
           </div>
         )}
       </main>

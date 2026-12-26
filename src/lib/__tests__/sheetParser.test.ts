@@ -4,6 +4,7 @@ import {
   getMatchAvailabilitySummary,
   isGreenHighlight,
   isYellowHighlight,
+  parseBallsSheet,
   parseSchedulePayload,
   parseWaiverAndName,
   parseWaiversSheet,
@@ -276,5 +277,98 @@ describe('parseSchedulePayload', () => {
       text: '? = Questionable',
       isYellow: false,
     });
+  });
+
+  it('parses the Balls sheet metadata, player balances, statuses, and activity log', () => {
+    const parsed = parseBallsSheet(TEST_SCHEDULE_PAYLOAD.balls);
+    expect(parsed.hasBallsSheet).toBe(true);
+    expect(parsed.data.targetPerPlayer).toBe(2);
+    expect(parsed.data.startingStock).toBe(24);
+    expect(parsed.data.players).toHaveLength(11);
+
+    // Covers all 4 statuses and skips the Total row
+    expect(parsed.data.players[0]).toMatchObject({
+      group: 'women',
+      name: 'Maya Tanaka',
+      distributed: 2,
+      used: 0,
+      onHand: 2,
+      status: 'stocked',
+      statusLabel: 'Stocked',
+    });
+    expect(parsed.data.players[1]).toMatchObject({
+      name: 'Claire Santos',
+      distributed: 2,
+      used: 1,
+      onHand: 1,
+      status: 'low',
+      statusLabel: 'Low — Refill',
+    });
+    expect(parsed.data.players[2]).toMatchObject({
+      name: 'Hannah Park',
+      distributed: 2,
+      used: 2,
+      onHand: 0,
+      status: 'out',
+      statusLabel: 'Out — Refill',
+    });
+    expect(parsed.data.players[3]).toMatchObject({
+      name: 'Chloe Bennett',
+      distributed: 0,
+      used: 0,
+      onHand: 0,
+      status: 'not_issued',
+      statusLabel: 'Not Issued',
+    });
+    expect(parsed.data.players[7]).toMatchObject({
+      group: 'men',
+      name: 'Alex Rivera',
+      distributed: 4,
+      used: 2,
+      onHand: 2,
+      status: 'stocked',
+    });
+
+    // Activity log parsed cleanly
+    expect(parsed.data.log).toHaveLength(9);
+    expect(parsed.data.log[0]).toMatchObject({
+      date: '1/3/2027',
+      playerName: 'Maya Tanaka',
+      action: 'issued',
+      qty: 2,
+      notes: 'Season starter',
+    });
+    expect(parsed.data.log[8]).toMatchObject({
+      date: '1/17/2027',
+      playerName: 'Alex Rivera',
+      action: 'refill',
+      qty: 2,
+      notes: 'Topped back up',
+    });
+  });
+
+  it('handles pre-distribution Balls sheet (all zeros, empty log) and missing Balls sheet', () => {
+    const preDist = parseBallsSheet({
+      sheetName: 'Balls',
+      rows: [
+        ['Team — Ball Distribution', '', '', '', '', '', '', '', 'Activity Log', '', '', '', ''],
+        ['Target / Player', '2', 'Starting Stock', '', '', '', '', '', '', '', '', '', ''],
+        ['', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Group', 'Rank', 'Name', 'Distributed', 'Used', 'On Hand', 'Status', '', 'Date', 'Player', 'Action', 'Qty', 'Match / Notes'],
+        ['Women', '3.0', 'Maya Tanaka', '0', '0', '0', '⚪ Not Issued', '', '', '', '', '', ''],
+        ['Men', '4.0', 'Alex Rivera', '0', '0', '0', '⚪ Not Issued', '', '', '', '', '', ''],
+        ['Total', '', '2 players', '0', '0', '0', '0 holding balls', '', '', '', '', '', ''],
+      ],
+    });
+    expect(preDist.hasBallsSheet).toBe(true);
+    expect(preDist.data.startingStock).toBeNull();
+    expect(preDist.data.players).toHaveLength(2);
+    expect(preDist.data.players.every((p) => p.status === 'not_issued')).toBe(true);
+    expect(preDist.data.log).toHaveLength(0);
+
+    const missing = parseBallsSheet(null);
+    expect(missing.hasBallsSheet).toBe(false);
+    expect(missing.data.players).toHaveLength(0);
+    expect(missing.data.log).toHaveLength(0);
   });
 });

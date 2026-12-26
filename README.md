@@ -1,12 +1,13 @@
 # Kilauea Heat — Team Schedule
 
-Simple, read-only web viewer for the **`Schedule`** and **`Waivers`** tabs of our team Google Sheet so teammates can check match times, locations, availability, and waiver/checklist status without needing a Google account.
+Simple, read-only web viewer for the **`Schedule`**, **`Waivers`**, and **`Balls`** tabs of our team Google Sheet so teammates can check match times, locations, availability, waiver/checklist status, and ball distribution without needing a Google account.
 
 ## Features
 - **Schedule Grid & Mobile List:** Shows weekly Date, Time, Vs Team, Location, Women/Men roster with NTRP ranks, yellow schedule-change highlights, `?` tentative markers, color-coded Line 1/2/3 pills, 3-line ≤ 7.0 mixed doubles check, and 1-page landscape printing that includes both the schedule and team checklist (waivers & schedule-sent status).
 - **Team Checklist Tab:** Displays team waiver completion and schedule-sent status from the dedicated `Waivers` tab in Google Sheets without cluttering the schedule.
+- **Balls Tab:** Tracks ball distributions, usage, on-hand balances, refill alerts, and the activity log from the dedicated `Balls` tab in Google Sheets.
 - **Privacy by Design:** Phone numbers, opposing captain details, per-line win %, and `Team Matchups` remain strictly inside Google Sheets. `apps-script/Code.gs` strips them server-side before returning JSON, and the web app never renders them.
-- **Private Sheet + Server-Side Passcode:** `apps-script/Code.gs` reads only the `Schedule` (`gid=1781350520`) and `Waivers` (`gid=1917982769`) tabs after verifying `TEAM_PASSCODE` in Google Apps Script `ScriptProperties`. Private captain tabs (`Team Matchups`, `Scouting`, `My Team Statistics`, `Contacts`, `Raw_*`) are never read, and no real roster data, phone numbers, or passcode is stored in this repository.
+- **Private Sheet + Server-Side Passcode:** `apps-script/Code.gs` reads only the `Schedule` (`gid=1781350520`), `Waivers` (`gid=1917982769`), and `Balls` (`gid=340546786`) tabs after verifying `TEAM_PASSCODE` in Google Apps Script `ScriptProperties`. Private captain tabs (`Team Matchups`, `Scouting`, `My Team Statistics`, `Contacts`, `Raw_*`) are never read, and no real roster data, phone numbers, or passcode is stored in this repository.
 
 ## Setup & Deploy
 1. Follow [`apps-script/README.md`](./apps-script/README.md) to deploy `apps-script/Code.gs` and set a strong `TEAM_PASSCODE`.

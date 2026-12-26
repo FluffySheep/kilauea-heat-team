@@ -4,6 +4,12 @@ export interface RawWaiversData {
   backgrounds?: string[][];
 }
 
+export interface RawBallsData {
+  sheetName: string;
+  rows: string[][];
+  backgrounds?: string[][];
+}
+
 export interface RawSheetResponse {
   ok: boolean;
   error?: string;
@@ -14,6 +20,7 @@ export interface RawSheetResponse {
   rows?: string[][];
   backgrounds?: string[][];
   waivers?: RawWaiversData | null;
+  balls?: RawBallsData | null;
 }
 
 export interface RawSheetPayload {
@@ -23,6 +30,7 @@ export interface RawSheetPayload {
   rows: string[][];
   backgrounds: string[][];
   waivers?: RawWaiversData | null;
+  balls?: RawBallsData | null;
 }
 
 export type PlayerGroup = 'women' | 'men' | 'other';
@@ -90,6 +98,38 @@ export interface LegendItem {
   isYellow: boolean;
 }
 
+export type BallStockStatus = 'not_issued' | 'out' | 'low' | 'stocked';
+export type BallActionType = 'issued' | 'refill' | 'used' | 'returned' | 'other';
+
+export interface PlayerBallBalance {
+  id: string;
+  group: PlayerGroup;
+  rank: string;
+  name: string;
+  distributed: number;
+  used: number;
+  onHand: number;
+  status: BallStockStatus;
+  statusLabel: string;
+}
+
+export interface BallLogEntry {
+  id: string;
+  date: string;
+  playerName: string;
+  action: BallActionType;
+  actionLabel: string;
+  qty: number;
+  notes: string;
+}
+
+export interface BallsTrackerData {
+  targetPerPlayer: number;
+  startingStock: number | null;
+  players: PlayerBallBalance[];
+  log: BallLogEntry[];
+}
+
 export interface ParsedSchedule {
   title: string;
   seasonYear: number;
@@ -98,6 +138,8 @@ export interface ParsedSchedule {
   players: PlayerRow[];
   waivers: WaiverEntry[];
   hasWaiversSheet: boolean;
+  balls: BallsTrackerData;
+  hasBallsSheet: boolean;
   legend: LegendItem[];
   updatedAt: string;
   timeZone: string;

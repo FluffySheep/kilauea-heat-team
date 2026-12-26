@@ -2,11 +2,17 @@ import type {
   AvailabilityCell,
   AvailabilityStatus,
   AvailabilitySubmissionStatus,
+  BallActionType,
+  BallLogEntry,
+  BallsTrackerData,
+  BallStockStatus,
   LegendItem,
   MatchColumn,
   ParsedSchedule,
+  PlayerBallBalance,
   PlayerGroup,
   PlayerRow,
+  RawBallsData,
   RawSheetPayload,
   RawWaiversData,
   WaiverEntry,
@@ -533,6 +539,238 @@ export function parseWaiversSheet(
   return { entries, hasWaiversSheet: false };
 }
 
+function parseIntOrNull(raw: string | undefined): number | null {
+  const cleaned = (raw || '').trim().replace(/,/g, '');
+  if (!cleaned) return null;
+  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? Math.round(num) : null;
+}
+
+function parseBallActionType(raw: string): { action: BallActionType; label: string } {
+  const trimmed = (raw || '').trim();
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('issue') || lower.includes('initial') || lower.includes('handout')) {
+    return { action: 'issued', label: trimmed || 'Issued' };
+  }
+  if (lower.includes('refill') || lower.includes('top up') || lower.includes('restock')) {
+    return { action: 'refill', label: trimmed || 'Refill' };
+  }
+  if (lower.includes('used') || lower.includes('use') || lower.includes('match') || lower.includes('open')) {
+    return { action: 'used', label: trimmed || 'Used' };
+  }
+  if (lower.includes('return')) {
+    return { action: 'returned', label: trimmed || 'Returned' };
+  }
+  return { action: 'other', label: trimmed || 'Other' };
+}
+
+function deriveBallStockStatus(
+  distributed: number,
+  used: number,
+  onHand: number,
+  targetPerPlayer: number
+): { status: BallStockStatus; statusLabel: string } {
+  if (distributed === 0 && used === 0) {
+    return { status: 'not_issued', statusLabel: 'Not Issued' };
+  }
+  if (onHand <= 0) {
+    return { status: 'out', statusLabel: 'Out — Refill' };
+  }
+  if (onHand < targetPerPlayer) {
+    return { status: 'low', statusLabel: 'Low — Refill' };
+  }
+  return { status: 'stocked', statusLabel: 'Stocked' };
+}
+
+export function parseBallsSheet(
+  ballsData: RawBallsData | null | undefined
+): { data: BallsTrackerData; hasBallsSheet: boolean } {
+  if (!ballsData || !ballsData.rows || ballsData.rows.length === 0) {
+    return {
+      data: {
+        targetPerPlayer: 2,
+        startingStock: null,
+        players: [],
+        log: [],
+      },
+      hasBallsSheet: false,
+    };
+  }
+
+  const rows = ballsData.rows;
+  let targetPerPlayer = 2;
+  let startingStock: number | null = null;
+
+  const metaScanRows = Math.min(rows.length, 6);
+  for (let r = 0; r < metaScanRows; r++) {
+    const row = rows[r] || [];
+    for (let c = 0; c < row.length - 1; c++) {
+      const label = (row[c] || '').trim();
+      if (!label) continue;
+      if (/target/i.test(label)) {
+        const parsed = parseIntOrNull(row[c + 1]);
+        if (parsed !== null && parsed > 0) {
+          targetPerPlayer = parsed;
+        }
+      } else if (/starting\s*stock|case\s*stock/i.test(label)) {
+        const parsed = parseIntOrNull(row[c + 1]);
+        if (parsed !== null && parsed >= 0) {
+          startingStock = parsed;
+        }
+      }
+    }
+  }
+
+  let summaryHeaderIdx = -1;
+  let groupCol = -1;
+  let rankCol = -1;
+  let nameCol = -1;
+  let distributedCol = -1;
+  let usedCol = -1;
+  let onHandCol = -1;
+  let statusCol = -1;
+
+  const headerScanRows = Math.min(rows.length, 8);
+  for (let r = 0; r < headerScanRows; r++) {
+    const cells = (rows[r] || []).map((c) => (c || '').trim().toLowerCase());
+    const foundDistributed = cells.findIndex((c) => c.includes('distributed') || c.includes('issued'));
+    const foundOnHand = cells.findIndex((c) => c === 'on hand' || c.includes('remaining') || c === 'balance');
+    const foundUsed = cells.findIndex((c) => c === 'used');
+    const metricAnchor = Math.max(foundDistributed, foundOnHand, foundUsed);
+    if (metricAnchor === -1) continue;
+
+    // Limit name/group/rank lookup to columns left of or adjacent to the summary metrics
+    const searchLimit = Math.min(cells.length, metricAnchor + 2);
+    const leftSlice = cells.slice(0, searchLimit);
+    const foundName = leftSlice.findIndex((c) => c === 'name' || c === 'player' || c === 'player name');
+    if (foundName === -1) continue;
+
+    summaryHeaderIdx = r;
+    nameCol = foundName;
+    groupCol = leftSlice.findIndex((c) => c === 'group' || c === 'gender' || c === 'division');
+    rankCol = leftSlice.findIndex((c) => c === 'rank' || c === 'ntrp' || c === 'rating');
+    distributedCol = foundDistributed;
+    usedCol = foundUsed;
+    onHandCol = foundOnHand;
+    statusCol = cells.findIndex((c, idx) => idx > foundName && idx <= metricAnchor + 2 && c === 'status');
+    break;
+  }
+
+  const summaryRightEdge = Math.max(
+    groupCol,
+    rankCol,
+    nameCol,
+    distributedCol,
+    usedCol,
+    onHandCol,
+    statusCol
+  );
+
+  // Locate side-by-side Activity Log headers strictly to the right of the summary table
+  let logHeaderIdx = -1;
+  let logDateCol = -1;
+  let logPlayerCol = -1;
+  let logActionCol = -1;
+  let logQtyCol = -1;
+  let logNotesCol = -1;
+
+  const logStartCol = summaryRightEdge >= 0 ? summaryRightEdge + 1 : 0;
+  for (let r = 0; r < headerScanRows; r++) {
+    const cells = (rows[r] || []).map((c) => (c || '').trim().toLowerCase());
+    const foundAction = cells.findIndex((c, idx) => idx >= logStartCol && c === 'action');
+    if (foundAction === -1) continue;
+
+    logHeaderIdx = r;
+    logActionCol = foundAction;
+    logDateCol = cells.findIndex((c, idx) => idx >= logStartCol && c === 'date');
+    logPlayerCol = cells.findIndex(
+      (c, idx) => idx >= logStartCol && (c === 'player' || c === 'name' || c === 'player name')
+    );
+    logQtyCol = cells.findIndex(
+      (c, idx) => idx >= logStartCol && (c === 'qty' || c === 'quantity' || c === 'count')
+    );
+    logNotesCol = cells.findIndex(
+      (c, idx) => idx >= logStartCol && (c.includes('note') || c.includes('match'))
+    );
+    break;
+  }
+
+  const players: PlayerBallBalance[] = [];
+  if (summaryHeaderIdx !== -1 && nameCol !== -1) {
+    for (let r = summaryHeaderIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const groupRaw = groupCol >= 0 ? (row[groupCol] || '').trim() : '';
+      const nameRaw = (row[nameCol] || '').trim();
+      if (groupRaw.toLowerCase() === 'total' || nameRaw.toLowerCase() === 'total') {
+        break;
+      }
+      if (!nameRaw) continue;
+
+      const group = groupCol >= 0 ? parseGroupLabel(groupRaw) : 'other';
+      const rank = rankCol >= 0 ? (row[rankCol] || '').trim() : '';
+      const distributed = (distributedCol >= 0 ? parseIntOrNull(row[distributedCol]) : null) ?? 0;
+      const used = (usedCol >= 0 ? parseIntOrNull(row[usedCol]) : null) ?? 0;
+      const parsedOnHand = onHandCol >= 0 ? parseIntOrNull(row[onHandCol]) : null;
+      const onHand = parsedOnHand !== null ? parsedOnHand : distributed - used;
+      const { status, statusLabel } = deriveBallStockStatus(
+        distributed,
+        used,
+        onHand,
+        targetPerPlayer
+      );
+
+      players.push({
+        id: `ball-${r}-${nameRaw.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        group,
+        rank,
+        name: nameRaw,
+        distributed,
+        used,
+        onHand,
+        status,
+        statusLabel,
+      });
+    }
+  }
+
+  const log: BallLogEntry[] = [];
+  if (logHeaderIdx !== -1 && logActionCol !== -1) {
+    for (let r = logHeaderIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const playerName = logPlayerCol >= 0 ? (row[logPlayerCol] || '').trim() : '';
+      const actionRaw = (row[logActionCol] || '').trim();
+      if (!playerName && !actionRaw) continue;
+
+      const date = logDateCol >= 0 ? (row[logDateCol] || '').trim() : '';
+      const { action, label: actionLabel } = parseBallActionType(actionRaw);
+      const parsedQty = logQtyCol >= 0 ? parseIntOrNull(row[logQtyCol]) : null;
+      const qty = parsedQty !== null ? parsedQty : 1;
+      const notes = logNotesCol >= 0 ? (row[logNotesCol] || '').trim() : '';
+
+      log.push({
+        id: `ball-log-${r}`,
+        date,
+        playerName,
+        action,
+        actionLabel,
+        qty,
+        notes,
+      });
+    }
+  }
+
+  return {
+    data: {
+      targetPerPlayer,
+      startingStock,
+      players,
+      log,
+    },
+    hasBallsSheet: true,
+  };
+}
+
 export function parseSchedulePayload(
   payload: RawSheetPayload,
   now: Date = new Date()
@@ -761,6 +999,7 @@ export function parseSchedulePayload(
   }
 
   const { entries: waivers, hasWaiversSheet } = parseWaiversSheet(payload.waivers, players);
+  const { data: balls, hasBallsSheet } = parseBallsSheet(payload.balls);
 
   return {
     title,
@@ -770,6 +1009,8 @@ export function parseSchedulePayload(
     players,
     waivers,
     hasWaiversSheet,
+    balls,
+    hasBallsSheet,
     legend,
     updatedAt: payload.updatedAt,
     timeZone,
