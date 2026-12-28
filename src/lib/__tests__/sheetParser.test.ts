@@ -371,4 +371,67 @@ describe('parseSchedulePayload', () => {
     expect(missing.data.players).toHaveLength(0);
     expect(missing.data.log).toHaveLength(0);
   });
+
+  it('splits regular-season matches into 1st/2nd halves, counts player matches per half, and detects tentative lineups', () => {
+    const withHalves = {
+      updatedAt: '2026-12-27T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan', '17-Jan', '24-Jan', '31-Jan', '7-Feb', '14-Feb', '21-Feb', '28-Feb', '21-Mar'],
+        ['', '', 'Time', '9:30 AM', '12:30 PM', '8:00 AM', '9:30 AM', '', '9:30 AM', '1:30 PM', '12:30 PM', '9:30 AM', 'TBD'],
+        ['', '', 'Vs Team', 'Opp 1', 'Opp 2', 'Opp 3', 'Opp 4', 'BYE', 'Opp 5', 'Opp 6', 'Opp 7', 'Opp 8', 'Playoffs - Semis'],
+        ['', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Rank', 'Name', '1H / 2H (Tot)', 'Park', 'Park', 'Park', 'Park', '', 'Park', 'Park', 'Park', 'Park', 'TBD'],
+        ['3.0', 'Claire Santos', '2 / 2 (4)', 'Line 1', '', 'Line 2', '', '', 'Line 1?', '', 'Line 2?', '', ''],
+        ['', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['4.0', 'Alex Rivera', '2 / 1 (3)', 'Line 1', 'Line 2', '', '', '', 'Line 1?', '', '', '', ''],
+        ['4.0', 'Devon Brooks', '0', '', '', '', '', '', '', '', '', '', ''],
+      ],
+      backgrounds: Array.from({ length: 10 }, () => Array(13).fill('#ffffff')),
+    };
+
+    const parsed = parseSchedulePayload(withHalves, new Date('2026-12-27T20:00:00Z'));
+    expect(parsed.matches.map((m) => m.half)).toEqual([
+      'first',
+      'first',
+      'first',
+      'first',
+      'other', // BYE
+      'second',
+      'second',
+      'second',
+      'second',
+      'other', // Playoffs
+    ]);
+
+    expect(parsed.matches[0].isTentativeMatch).toBe(false);
+    expect(parsed.matches[5].isTentativeMatch).toBe(true); // 7-Feb has Line 1?
+    expect(parsed.matches[7].isTentativeMatch).toBe(true); // 21-Feb has Line 2?
+    expect(parsed.matches[6].isTentativeMatch).toBe(false); // 14-Feb empty
+
+    const claire = parsed.players.find((p) => p.name === 'Claire Santos')!;
+    expect(claire).toMatchObject({
+      firstHalfMatches: 2,
+      secondHalfMatches: 2,
+      scheduledMatches: 4,
+    });
+    expect(claire.cells[3].isTentativeLineup).toBe(false);
+    expect(claire.cells[8].isTentativeLineup).toBe(true);
+
+    const alex = parsed.players.find((p) => p.name === 'Alex Rivera')!;
+    expect(alex).toMatchObject({
+      firstHalfMatches: 2,
+      secondHalfMatches: 1,
+      scheduledMatches: 3,
+    });
+
+    const devon = parsed.players.find((p) => p.name === 'Devon Brooks')!;
+    expect(devon).toMatchObject({
+      firstHalfMatches: 0,
+      secondHalfMatches: 0,
+      scheduledMatches: 0,
+    });
+  });
 });

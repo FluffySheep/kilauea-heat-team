@@ -234,4 +234,49 @@ describe('Simplified schedule & waivers views', () => {
       'Schedule Sent',
     ]);
   });
+
+  it('renders 1H/2H/Tot columns, half banners, dashed tentative Line pills, and MatchList half/count badges', async () => {
+    const user = userEvent.setup();
+    const withTentativeAndHalves = {
+      updatedAt: '2026-12-27T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan', '17-Jan', '24-Jan', '31-Jan', '7-Feb', '14-Feb', '21-Feb', '28-Feb'],
+        ['', '', 'Time', '9:30 AM', '12:30 PM', '8:00 AM', '9:30 AM', '', '9:30 AM', '1:30 PM', '12:30 PM', '9:30 AM'],
+        ['', '', 'Vs Team', 'Opp 1', 'Opp 2', 'Opp 3', 'Opp 4', 'BYE', 'Opp 5', 'Opp 6', 'Opp 7', 'Opp 8'],
+        ['', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Rank', 'Name', '1H / 2H (Tot)', 'Park', 'Park', 'Park', 'Park', '', 'Park', 'Park', 'Park', 'Park'],
+        ['3.0', 'Claire Santos', '2 / 1 (3)', 'Line 1', '', 'Line 2', '', '', 'Line 1?', '', '', ''],
+        ['', '', '', '', '', '', '', '', '', '', '', ''],
+        ['4.0', 'Alex Rivera', '2 / 1 (3)', 'Line 1', 'Line 2', '', '', '', 'Line 1?', '', '', ''],
+        ['', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Line #? = Tentative lineup (2nd Half: Feb 7–28)', '', '', '', '', '', '', '', '', '', '', ''],
+      ],
+      backgrounds: Array.from({ length: 11 }, () => Array(12).fill('#ffffff')),
+    };
+    const parsed = parseSchedulePayload(withTentativeAndHalves, new Date('2026-12-27T20:00:00Z'));
+
+    const { unmount } = render(<ScheduleTable schedule={parsed} />);
+    expect(screen.getByText('1H')).toBeInTheDocument();
+    expect(screen.getByText('2H')).toBeInTheDocument();
+    expect(screen.getByText('Tot')).toBeInTheDocument();
+    expect(screen.getByText('1st Half')).toBeInTheDocument();
+    expect(screen.getByText('2nd Half · Tentative')).toBeInTheDocument();
+    expect(screen.getByText('L?')).toBeInTheDocument();
+    const tentativePills = screen.getAllByText('Line 1?');
+    expect(tentativePills[0]).toHaveClass('border-dashed');
+    unmount();
+
+    render(<MatchList schedule={parsed} />);
+    expect(screen.getAllByText('1st Half').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText('2nd Half · Tentative')).toBeInTheDocument();
+    expect(screen.getAllByText('2nd Half').length).toBeGreaterThanOrEqual(3);
+    // Open the 7-Feb tentative match card to inspect compact roster counts and tentative border
+    const rosterButtons = screen.getAllByRole('button', { name: /roster/i });
+    await user.click(rosterButtons[5]);
+    expect(screen.getAllByText('2/1 (3)').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByTitle('Tentative lineup').length).toBeGreaterThanOrEqual(2);
+  });
 });

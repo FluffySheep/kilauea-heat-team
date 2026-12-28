@@ -33,6 +33,7 @@ export interface RawSheetPayload {
   balls?: RawBallsData | null;
 }
 
+export type SeasonHalf = 'first' | 'second' | 'other';
 export type PlayerGroup = 'women' | 'men' | 'other';
 export type WaiverStatus = 'signed' | 'missing' | 'unknown';
 export type AvailabilitySubmissionStatus = 'sent' | 'partial' | 'pending' | 'unknown';
@@ -45,6 +46,7 @@ export interface AvailabilityCell {
   bgHex: string;
   isScheduleChange: boolean;
   isLineupHighlight: boolean;
+  isTentativeLineup: boolean;
 }
 
 export interface PlayerRow {
@@ -55,6 +57,9 @@ export interface PlayerRow {
   name: string;
   rawName: string;
   waiverStatus: WaiverStatus;
+  firstHalfMatches: number;
+  secondHalfMatches: number;
+  scheduledMatches: number;
   cells: Record<number, AvailabilityCell>;
 }
 
@@ -90,6 +95,8 @@ export interface MatchColumn {
   isToday: boolean;
   isNext: boolean;
   isBye: boolean;
+  half: SeasonHalf;
+  isTentativeMatch: boolean;
 }
 
 export interface LegendItem {

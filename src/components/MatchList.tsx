@@ -90,6 +90,16 @@ export function MatchList({ schedule }: MatchListProps) {
                         Next
                       </span>
                     )}
+                    {match.half === 'first' && (
+                      <span className="rounded bg-emerald-50 text-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold">
+                        1st Half
+                      </span>
+                    )}
+                    {match.half === 'second' && (
+                      <span className="rounded bg-amber-50 border border-amber-200 text-amber-900 px-1.5 py-0.5 text-[10px] font-semibold">
+                        {match.isTentativeMatch ? '2nd Half · Tentative' : '2nd Half'}
+                      </span>
+                    )}
                     {match.hasScheduleChange && (
                       <span className="rounded bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
                         Schedule Change
@@ -272,11 +282,24 @@ function CompactRosterGroup({
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-stone-400 font-semibold tabular-nums w-6">{p.rank}</span>
                 <span className="truncate text-stone-800">{p.name}</span>
+                <span
+                  title={`1st Half: ${p.firstHalfMatches} · 2nd Half: ${p.secondHalfMatches} · Total: ${p.scheduledMatches}`}
+                  className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-500 tabular-nums shrink-0"
+                >
+                  {p.firstHalfMatches}/{p.secondHalfMatches} ({p.scheduledMatches})
+                </span>
               </div>
               {cell?.status === 'tentative' ? (
                 <span
                   title="Questionable / Tentative"
                   className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 text-[11px] font-bold shrink-0"
+                >
+                  {cell.label}
+                </span>
+              ) : cell?.isTentativeLineup ? (
+                <span
+                  title="Tentative lineup"
+                  className={`rounded border border-dashed px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${getAssignedTextClass(cell.label)} border-current/50 bg-stone-50`}
                 >
                   {cell.label}
                 </span>

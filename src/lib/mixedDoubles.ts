@@ -116,7 +116,7 @@ function normalizeLineLabel(raw: string): { key: string; label: string; sortOrde
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;
 
-  const numbered = trimmed.match(/^(?:line|court|match|mix|mixed|c|d|l|#)?\s*([1-9])$/i);
+  const numbered = trimmed.match(/^(?:line|court|match|mix|mixed|c|d|l|#)?\s*([1-9])\s*\??$/i);
   if (numbered) {
     const num = Number(numbered[1]);
     return { key: `line-${num}`, label: `Line ${num}`, sortOrder: num };

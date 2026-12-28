@@ -15,6 +15,7 @@ import type {
   RawBallsData,
   RawSheetPayload,
   RawWaiversData,
+  SeasonHalf,
   WaiverEntry,
   WaiverStatus,
 } from '../types/schedule';
@@ -175,6 +176,7 @@ export function classifyAvailabilityCell(
       bgHex: normalizedHex,
       isScheduleChange,
       isLineupHighlight,
+      isTentativeLineup: false,
     };
   }
 
@@ -206,6 +208,8 @@ export function classifyAvailabilityCell(
     label = 'Available';
   }
 
+  const isTentativeLineup = status === 'assigned' && /\?$/.test(trimmed);
+
   return {
     rawValue: trimmed,
     status,
@@ -213,6 +217,7 @@ export function classifyAvailabilityCell(
     bgHex: normalizedHex,
     isScheduleChange,
     isLineupHighlight,
+    isTentativeLineup,
   };
 }
 
@@ -837,6 +842,7 @@ export function parseSchedulePayload(
   const matches: MatchColumn[] = [];
   let runningYear = seasonYear;
   let prevMonth = 0;
+  let regularMatchCount = 0;
 
   for (let c = matchColStart; c < maxCols; c++) {
     const dateLabel = getCell(rows, dateRowIdx, c).trim();
@@ -879,6 +885,11 @@ export function parseSchedulePayload(
     const isPast = isoDate !== null ? isoDate < todayIso : false;
     const isToday = isoDate !== null ? isoDate === todayIso : false;
     const isBye = /^(bye|off|no\s*match|holiday)$/i.test(vsTeam);
+    let half: SeasonHalf = 'other';
+    if (!isBye && Boolean(vsTeam) && !/playoff/i.test(vsTeam)) {
+      regularMatchCount += 1;
+      half = regularMatchCount <= 4 ? 'first' : regularMatchCount <= 8 ? 'second' : 'other';
+    }
 
     matches.push({
       colIndex: c,
@@ -900,6 +911,8 @@ export function parseSchedulePayload(
       isToday,
       isNext: false,
       isBye,
+      half,
+      isTentativeMatch: false,
     });
   }
 
@@ -986,6 +999,24 @@ export function parseSchedulePayload(
       cells[match.colIndex] = classifyAvailabilityCell(rawCell, cellBg);
     }
 
+    const firstHalfMatches = matches.filter(
+      (m) => m.half === 'first' && cells[m.colIndex]?.status === 'assigned'
+    ).length;
+    const secondHalfMatches = matches.filter(
+      (m) => m.half === 'second' && cells[m.colIndex]?.status === 'assigned'
+    ).length;
+    const assignedCellCount = matches.filter(
+      (m) => cells[m.colIndex]?.status === 'assigned'
+    ).length;
+    const colC = getCell(rows, r, 2).trim();
+    const parsedColC = parseIntOrNull(colC);
+    const scheduledMatches =
+      assignedCellCount > 0
+        ? assignedCellCount
+        : parsedColC !== null && parsedColC >= 0
+          ? parsedColC
+          : 0;
+
     players.push({
       id: `player-${r}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       rowIndex: r,
@@ -994,8 +1025,17 @@ export function parseSchedulePayload(
       name,
       rawName: colB,
       waiverStatus,
+      firstHalfMatches,
+      secondHalfMatches,
+      scheduledMatches,
       cells,
     });
+  }
+
+  for (const match of matches) {
+    match.isTentativeMatch = players.some(
+      (p) => Boolean(p.cells[match.colIndex]?.isTentativeLineup)
+    );
   }
 
   const { entries: waivers, hasWaiversSheet } = parseWaiversSheet(payload.waivers, players);

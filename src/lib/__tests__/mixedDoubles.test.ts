@@ -29,6 +29,9 @@ function makePlayer(
     name,
     rawName: name,
     waiverStatus: 'signed',
+    firstHalfMatches: status === 'assigned' ? 1 : 0,
+    secondHalfMatches: 0,
+    scheduledMatches: status === 'assigned' ? 1 : 0,
     cells: {
       3: {
         rawValue: cellVal,
@@ -37,6 +40,7 @@ function makePlayer(
         bgHex: '#ffffff',
         isScheduleChange: false,
         isLineupHighlight: false,
+        isTentativeLineup: status === 'assigned' && /\?$/.test(cellVal.trim()),
       },
     },
   };
@@ -96,5 +100,22 @@ describe('mixedDoubles', () => {
     expect(lines[1]).toMatchObject({ lineLabel: 'Line 2', combinedRating: 7.5, isValid: false });
     expect(lines[1].issue).toContain('7.5 exceeds 7.0');
     expect(lines[2]).toMatchObject({ lineLabel: 'Line 3', isValid: false, issue: 'Needs a male partner' });
+  });
+
+  it('recognizes tentative lineup labels (Line 1?, Line 2?, Line 3?) as valid <= 7.0 pairs', () => {
+    const players: PlayerRow[] = [
+      makePlayer('w1', 'women', '3.0', 'W1', 'Line 1?'),
+      makePlayer('m1', 'men', '4.0', 'M1', 'Line 1?'),
+      makePlayer('w2', 'women', '3.5', 'W2', 'Line 2?'),
+      makePlayer('m2', 'men', '3.5', 'M2', 'Line 2?'),
+      makePlayer('w3', 'women', '3.5', 'W3', 'Line 3?'),
+      makePlayer('m3', 'men', '3.0', 'M3', 'Line 3?'),
+    ];
+
+    const lines = analyzeAssignedLineups(players, 3, 7.0);
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatchObject({ lineLabel: 'Line 1', combinedRating: 7.0, isValid: true });
+    expect(lines[1]).toMatchObject({ lineLabel: 'Line 2', combinedRating: 7.0, isValid: true });
+    expect(lines[2]).toMatchObject({ lineLabel: 'Line 3', combinedRating: 6.5, isValid: true });
   });
 });
