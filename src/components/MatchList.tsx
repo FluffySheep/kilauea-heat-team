@@ -64,12 +64,14 @@ export function MatchList({ schedule }: MatchListProps) {
         return (
           <article
             key={match.colIndex}
-            className={`rounded-xl border bg-white overflow-hidden ${
+            className={`rounded-xl border overflow-hidden ${
               match.hasScheduleChange
-                ? 'border-amber-300'
+                ? 'border-amber-300 bg-white'
                 : match.isNext
-                  ? 'border-[#d94e34]/50'
-                  : 'border-stone-200'
+                  ? 'border-[#d94e34]/50 bg-white'
+                  : match.isTentativeMatch
+                    ? 'border-gray-300 bg-gray-100/90'
+                    : 'border-stone-200 bg-white'
             }`}
           >
             <div className="p-4 space-y-2">
@@ -96,7 +98,13 @@ export function MatchList({ schedule }: MatchListProps) {
                       </span>
                     )}
                     {match.half === 'second' && (
-                      <span className="rounded bg-amber-50 border border-amber-200 text-amber-900 px-1.5 py-0.5 text-[10px] font-semibold">
+                      <span
+                        className={
+                          match.isTentativeMatch
+                            ? 'rounded bg-gray-200 border border-gray-300 text-gray-800 px-1.5 py-0.5 text-[10px] font-semibold'
+                            : 'rounded bg-amber-50 border border-amber-200 text-amber-900 px-1.5 py-0.5 text-[10px] font-semibold'
+                        }
+                      >
                         {match.isTentativeMatch ? '2nd Half · Tentative' : '2nd Half'}
                       </span>
                     )}
@@ -252,6 +260,11 @@ export function MatchList({ schedule }: MatchListProps) {
                 ?
               </span>
             )}
+            {/^line\s*#\?\s*=/i.test(item.text.trim()) && (
+              <span className="inline-block rounded bg-emerald-100 border border-dashed border-emerald-500 text-emerald-900 px-1 py-0.2 text-[10px] font-bold leading-tight">
+                L?
+              </span>
+            )}
             <span>{item.text}</span>
           </span>
         ))}
@@ -271,10 +284,13 @@ function CompactRosterGroup({
 }) {
   return (
     <div className="rounded-lg border border-stone-200/80 overflow-hidden">
-      <div className="bg-stone-50 px-2.5 py-1 font-bold text-stone-600 border-b border-stone-200/70">
-        {title}
+      <div className="bg-stone-50 px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-stone-200/70">
+        <span className="font-bold text-stone-600">{title}</span>
+        <span className="text-[10px] font-semibold text-stone-500">
+          Games: 1st / 2nd (Total)
+        </span>
       </div>
-      <ul className="divide-y divide-stone-100">
+      <ul className="divide-y divide-stone-100 bg-white">
         {players.map((p) => {
           const cell = p.cells[colIndex];
           return (

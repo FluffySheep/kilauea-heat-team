@@ -235,7 +235,7 @@ describe('Simplified schedule & waivers views', () => {
     ]);
   });
 
-  it('renders 1H/2H/Tot columns, half banners, dashed tentative Line pills, and MatchList half/count badges', async () => {
+  it('renders Games (1st Half/2nd Half/Total) headers, gray tentative columns, dashed tentative Line pills, and MatchList labels/styling', async () => {
     const user = userEvent.setup();
     const withTentativeAndHalves = {
       updatedAt: '2026-12-27T18:00:00Z',
@@ -259,23 +259,37 @@ describe('Simplified schedule & waivers views', () => {
     const parsed = parseSchedulePayload(withTentativeAndHalves, new Date('2026-12-27T20:00:00Z'));
 
     const { unmount } = render(<ScheduleTable schedule={parsed} />);
-    expect(screen.getByText('1H')).toBeInTheDocument();
-    expect(screen.getByText('2H')).toBeInTheDocument();
-    expect(screen.getByText('Tot')).toBeInTheDocument();
-    expect(screen.getByText('1st Half')).toBeInTheDocument();
-    expect(screen.getByText('2nd Half · Tentative')).toBeInTheDocument();
+    expect(screen.getByText('Games')).toBeInTheDocument();
+    expect(screen.getByTitle('1st Half games')).toHaveTextContent('1st Half');
+    expect(screen.getByTitle('2nd Half games (tentative)')).toHaveTextContent('2nd Half');
+    expect(screen.getByTitle('Total scheduled games')).toHaveTextContent('Total');
+    expect(screen.getAllByText('1st Half').length).toBeGreaterThanOrEqual(2);
+    const tentativeBanner = screen.getByText('2nd Half · Tentative');
+    expect(tentativeBanner).toBeInTheDocument();
+    expect(tentativeBanner).toHaveClass('bg-gray-300');
+    const jan3Header = screen.getByText('3-Jan').closest('th');
+    const feb7Header = screen.getByText('7-Feb').closest('th');
+    expect(jan3Header).not.toHaveClass('bg-gray-200');
+    expect(feb7Header).toHaveClass('bg-gray-200');
     expect(screen.getByText('L?')).toBeInTheDocument();
     const tentativePills = screen.getAllByText('Line 1?');
     expect(tentativePills[0]).toHaveClass('border-dashed');
+    expect(tentativePills[0].closest('td')).toHaveClass('bg-gray-200/80');
+    const jan3Line1Cell = screen.getAllByText('Line 1')[0].closest('td');
+    expect(jan3Line1Cell).not.toHaveClass('bg-gray-200/80');
     unmount();
 
     render(<MatchList schedule={parsed} />);
     expect(screen.getAllByText('1st Half').length).toBeGreaterThanOrEqual(4);
     expect(screen.getByText('2nd Half · Tentative')).toBeInTheDocument();
     expect(screen.getAllByText('2nd Half').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText('L?')).toBeInTheDocument();
+    const feb7Card = screen.getByText(/7-Feb/).closest('article');
+    expect(feb7Card).toHaveClass('bg-gray-100/90');
     // Open the 7-Feb tentative match card to inspect compact roster counts and tentative border
     const rosterButtons = screen.getAllByRole('button', { name: /roster/i });
     await user.click(rosterButtons[5]);
+    expect(screen.getAllByText('Games: 1st / 2nd (Total)').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('2/1 (3)').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByTitle('Tentative lineup').length).toBeGreaterThanOrEqual(2);
   });

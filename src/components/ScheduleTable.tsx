@@ -32,8 +32,12 @@ function getLinePillClasses(label: string, isTentative = false): string {
   }
 }
 
-function getLineCellTintClass(cell: AvailabilityCell | undefined): string {
+function getLineCellTintClass(
+  cell: AvailabilityCell | undefined,
+  isTentativeMatch = false
+): string {
   if (cell?.isScheduleChange) return 'bg-[#fef08a]';
+  if (isTentativeMatch) return 'bg-gray-200/80';
   if (cell?.status === 'assigned') {
     switch (getAssignedLineNumber(cell.label)) {
       case 1:
@@ -99,6 +103,9 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
   const hasHalves =
     schedule.matches.some((m) => m.half === 'first') &&
     schedule.matches.some((m) => m.half === 'second');
+  const hasTentativeSecondHalf = schedule.matches.some(
+    (m) => m.half === 'second' && m.isTentativeMatch
+  );
 
   const halfGroups: { half: SeasonHalf; count: number; hasTentative: boolean }[] = [];
   for (const match of schedule.matches) {
@@ -124,8 +131,12 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
               {hasHalves && (
                 <tr>
                   <th
-                    colSpan={5}
-                    className="sticky left-0 z-20 bg-stone-100/80 px-3 py-1 text-right text-[10px] font-bold uppercase tracking-wider text-stone-500 border-b border-r border-stone-200 sticky-col-shadow"
+                    colSpan={2}
+                    className="sticky left-0 z-20 bg-stone-100 border-b border-r border-stone-200 sticky-col-shadow"
+                  />
+                  <th
+                    colSpan={3}
+                    className="bg-stone-100 px-3 py-1 text-right text-[10px] font-bold uppercase tracking-wider text-stone-500 border-b border-r-2 border-stone-300"
                   >
                     Season Halves
                   </th>
@@ -134,7 +145,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                       <th
                         key={`half-${idx}`}
                         colSpan={g.count}
-                        className="px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wider bg-emerald-50/70 text-emerald-900 border-b border-r border-stone-200 last:border-r-0"
+                        className="px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-900 border-b border-r border-stone-200 last:border-r-0"
                       >
                         1st Half
                       </th>
@@ -142,7 +153,11 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                       <th
                         key={`half-${idx}`}
                         colSpan={g.count}
-                        className="px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wider bg-amber-50/80 text-amber-900 border-b border-r border-stone-200 last:border-r-0"
+                        className={`px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wider border-b border-r last:border-r-0 ${
+                          g.hasTentative
+                            ? 'bg-gray-300 text-gray-800 border-gray-300'
+                            : 'bg-amber-50 text-amber-900 border-stone-200'
+                        }`}
                       >
                         {g.hasTentative ? '2nd Half · Tentative' : '2nd Half'}
                       </th>
@@ -150,7 +165,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                       <th
                         key={`half-${idx}`}
                         colSpan={g.count}
-                        className="bg-stone-50/60 border-b border-r border-stone-200 last:border-r-0"
+                        className="bg-stone-100/70 border-b border-r border-stone-200 last:border-r-0"
                       />
                     )
                   )}
@@ -159,46 +174,34 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
 
               {/* Date */}
               <tr className="bg-stone-50 border-b border-stone-200">
-                <th className="sticky left-0 z-20 bg-stone-50 px-2 py-2 font-bold text-stone-500 w-11 text-center border-r border-stone-200">
-                  Rank
-                </th>
-                <th className="sticky left-[44px] z-20 bg-stone-50 px-2.5 py-2 font-bold text-stone-700 w-[144px] min-w-[144px] max-w-[144px] border-r border-stone-200">
-                  Name
-                </th>
                 <th
-                  title="1st Half matches"
-                  className="sticky left-[188px] z-20 bg-emerald-50/50 px-1.5 py-2 font-bold text-emerald-800 w-10 text-center border-r border-stone-200"
-                >
-                  1H
-                </th>
+                  colSpan={2}
+                  className="sticky left-0 z-20 bg-stone-50 border-r border-stone-200 sticky-col-shadow"
+                />
                 <th
-                  title="2nd Half matches"
-                  className="sticky left-[228px] z-20 bg-amber-50/60 px-1.5 py-2 font-bold text-amber-800 w-10 text-center border-r border-stone-200"
+                  colSpan={3}
+                  className="bg-stone-50 px-3 py-2 text-right font-semibold text-stone-500 text-[11px] border-r-2 border-stone-300"
                 >
-                  2H
-                </th>
-                <th
-                  title="Total scheduled matches"
-                  className="sticky left-[268px] z-20 bg-stone-50 px-1.5 py-2 font-bold text-stone-600 w-11 text-center border-r border-stone-200 sticky-col-shadow"
-                >
-                  Tot
+                  Date
                 </th>
                 {schedule.matches.map((match) => (
                   <th
                     key={match.colIndex}
-                    className={`min-w-[94px] px-2 py-2 text-center font-bold tabular-nums border-r border-stone-200/70 last:border-r-0 ${
+                    className={`min-w-[94px] px-2 py-2 text-center font-bold tabular-nums last:border-r-0 ${
                       match.changedFields.includes('Date')
-                        ? 'bg-[#fef08a] text-amber-950'
+                        ? 'bg-[#fef08a] text-amber-950 border-r border-stone-200/70'
                         : match.isNext
-                          ? 'bg-[#fff3ef] text-[#b83b24]'
-                          : 'text-stone-900'
+                          ? 'bg-[#fff3ef] text-[#b83b24] border-r border-stone-200/70'
+                          : match.isTentativeMatch
+                            ? 'bg-gray-200 text-gray-800 border-r border-gray-300/80'
+                            : 'text-stone-900 border-r border-stone-200/70'
                     }`}
                   >
                     <div>{match.dateLabel}</div>
                     {match.isNext ? (
                       <div className="text-[10px] font-semibold uppercase tracking-wide">Next</div>
                     ) : match.isTentativeMatch ? (
-                      <div className="text-[9px] font-semibold uppercase tracking-wide text-amber-700">
+                      <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-600">
                         Tentative
                       </div>
                     ) : null}
@@ -209,18 +212,24 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
               {/* Time */}
               <tr className="border-b border-stone-100 bg-white">
                 <th
-                  colSpan={5}
-                  className="sticky left-0 z-20 bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r border-stone-200 sticky-col-shadow"
+                  colSpan={2}
+                  className="sticky left-0 z-20 bg-white border-r border-stone-200 sticky-col-shadow"
+                />
+                <th
+                  colSpan={3}
+                  className="bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r-2 border-stone-300"
                 >
                   Time
                 </th>
                 {schedule.matches.map((match) => (
                   <td
                     key={match.colIndex}
-                    className={`px-2 py-1.5 text-center tabular-nums border-r border-stone-100 last:border-r-0 ${
+                    className={`px-2 py-1.5 text-center tabular-nums last:border-r-0 ${
                       match.changedFields.includes('Time')
-                        ? 'bg-[#fef08a] text-amber-950 font-semibold'
-                        : 'text-stone-700'
+                        ? 'bg-[#fef08a] text-amber-950 font-semibold border-r border-stone-100'
+                        : match.isTentativeMatch
+                          ? 'bg-gray-200/80 text-gray-700 border-r border-gray-300/70'
+                          : 'text-stone-700 border-r border-stone-100'
                     }`}
                   >
                     {match.time || '—'}
@@ -231,8 +240,12 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
               {/* Vs Team */}
               <tr className="border-b border-stone-100 bg-white">
                 <th
-                  colSpan={5}
-                  className="sticky left-0 z-20 bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r border-stone-200 sticky-col-shadow"
+                  colSpan={2}
+                  className="sticky left-0 z-20 bg-white border-r border-stone-200 sticky-col-shadow"
+                />
+                <th
+                  colSpan={3}
+                  className="bg-white px-3 py-1.5 text-right font-semibold text-stone-400 text-[11px] border-r-2 border-stone-300"
                 >
                   Vs Team
                 </th>
@@ -240,12 +253,14 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                   <td
                     key={match.colIndex}
                     title={match.vsTeam}
-                    className={`px-2 py-1.5 text-center border-r border-stone-100 last:border-r-0 ${
+                    className={`px-2 py-1.5 text-center last:border-r-0 ${
                       match.changedFields.includes('Opponent')
-                        ? 'bg-[#fef08a] text-amber-950 font-semibold'
+                        ? 'bg-[#fef08a] text-amber-950 font-semibold border-r border-stone-100'
                         : match.isBye
-                          ? 'text-stone-400'
-                          : 'text-stone-800 font-medium'
+                          ? 'text-stone-400 border-r border-stone-100'
+                          : match.isTentativeMatch
+                            ? 'bg-gray-200/80 text-gray-800 font-medium border-r border-gray-300/70'
+                            : 'text-stone-800 font-medium border-r border-stone-100'
                     }`}
                   >
                     <div className="max-w-[108px] print:max-w-none print:whitespace-normal mx-auto truncate">
@@ -258,8 +273,12 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
               {/* Location */}
               <tr className="border-b border-stone-200 bg-[#e6f3f8]/60">
                 <th
-                  colSpan={5}
-                  className="sticky left-0 z-20 bg-[#e6f3f8] px-3 py-1.5 text-right font-semibold text-sky-900 text-[11px] border-r border-stone-200 sticky-col-shadow"
+                  colSpan={2}
+                  className="sticky left-0 z-20 bg-[#e6f3f8] border-r border-stone-200 sticky-col-shadow"
+                />
+                <th
+                  colSpan={3}
+                  className="bg-[#e6f3f8] px-3 py-1.5 text-right font-semibold text-sky-900 text-[11px] border-r-2 border-stone-300"
                 >
                   Location
                 </th>
@@ -267,10 +286,12 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                   <td
                     key={match.colIndex}
                     title={match.location}
-                    className={`px-2 py-1.5 text-center border-r border-sky-200/50 last:border-r-0 ${
+                    className={`px-2 py-1.5 text-center last:border-r-0 ${
                       match.changedFields.includes('Location')
-                        ? 'bg-[#fef08a] text-amber-950 font-semibold'
-                        : 'text-sky-950'
+                        ? 'bg-[#fef08a] text-amber-950 font-semibold border-r border-sky-200/50'
+                        : match.isTentativeMatch
+                          ? 'bg-gray-200 text-gray-800 border-r border-gray-300/80'
+                          : 'text-sky-950 border-r border-sky-200/50'
                     }`}
                   >
                     <div className="max-w-[108px] print:max-w-none print:whitespace-normal mx-auto truncate">
@@ -279,6 +300,64 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                   </td>
                 ))}
               </tr>
+
+              {/* Roster & Games Column Headers */}
+              <tr className="border-t-2 border-stone-300 bg-stone-50">
+                <th
+                  rowSpan={2}
+                  className="sticky left-0 z-20 bg-stone-100 px-1.5 py-1.5 w-[48px] min-w-[48px] max-w-[48px] print:w-auto print:max-w-none font-bold text-stone-600 text-center align-bottom border-b border-r border-stone-200"
+                >
+                  Rank
+                </th>
+                <th
+                  rowSpan={2}
+                  className="sticky left-[48px] z-20 bg-stone-100 px-2.5 py-1.5 w-[148px] min-w-[148px] max-w-[148px] print:w-auto print:max-w-none font-bold text-stone-700 text-left align-bottom border-b border-r border-stone-200 sticky-col-shadow"
+                >
+                  Name
+                </th>
+                <th
+                  colSpan={3}
+                  className="bg-stone-100 px-2 py-1 text-center text-[10px] font-bold uppercase tracking-wider text-stone-600 border-b border-r-2 border-stone-300"
+                >
+                  Games
+                </th>
+                {schedule.matches.map((match) => (
+                  <th
+                    key={match.colIndex}
+                    rowSpan={2}
+                    className={`border-b border-r last:border-r-0 ${
+                      match.isTentativeMatch
+                        ? 'bg-gray-200 border-gray-300/80'
+                        : 'bg-stone-50 border-stone-200/70'
+                    }`}
+                  />
+                ))}
+              </tr>
+
+              <tr className="border-b border-stone-300">
+                <th
+                  title="1st Half games"
+                  className="w-[58px] min-w-[58px] print:w-auto bg-emerald-50 px-1.5 py-1 text-center text-[10px] font-bold text-emerald-900 whitespace-nowrap border-r border-stone-200"
+                >
+                  1st Half
+                </th>
+                <th
+                  title={hasTentativeSecondHalf ? '2nd Half games (tentative)' : '2nd Half games'}
+                  className={`w-[58px] min-w-[58px] print:w-auto px-1.5 py-1 text-center text-[10px] font-bold whitespace-nowrap border-r border-stone-200 ${
+                    hasTentativeSecondHalf
+                      ? 'bg-gray-200 text-gray-800'
+                      : 'bg-amber-50 text-amber-900'
+                  }`}
+                >
+                  2nd Half
+                </th>
+                <th
+                  title="Total scheduled games"
+                  className="w-[52px] min-w-[52px] print:w-auto bg-stone-100 px-1.5 py-1 text-center text-[10px] font-bold text-stone-800 whitespace-nowrap border-r-2 border-stone-300"
+                >
+                  Total
+                </th>
+              </tr>
             </thead>
 
             <tbody>
@@ -286,11 +365,14 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 <Fragment key={section.label}>
                   <tr className={`border-y border-stone-200/80 ${section.headerClass}`}>
                     <td
-                      colSpan={5}
+                      colSpan={2}
                       className={`sticky left-0 z-10 px-3 py-1 font-bold text-[11px] uppercase tracking-wide border-r border-stone-200 sticky-col-shadow ${section.headerClass}`}
                     >
                       {section.label}
                     </td>
+                    <td className="border-r border-stone-200/80" />
+                    <td className="border-r border-stone-200/80" />
+                    <td className="border-r-2 border-stone-300" />
                     {schedule.matches.map((match) => {
                       const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
                       const countText = section.label.startsWith('Women')
@@ -301,7 +383,11 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                       return (
                         <td
                           key={match.colIndex}
-                          className="px-2 py-1 text-center text-[10px] font-semibold tabular-nums opacity-75 border-r border-black/5 last:border-r-0"
+                          className={`px-2 py-1 text-center text-[10px] font-semibold tabular-nums border-r last:border-r-0 ${
+                            match.isTentativeMatch
+                              ? 'bg-gray-200/85 text-gray-700 border-gray-300/70'
+                              : 'opacity-75 border-black/5'
+                          }`}
                         >
                           {countText}
                         </td>
@@ -311,36 +397,36 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
 
                   {section.players.map((player) => (
                     <tr key={player.id} className="border-b border-stone-100 hover:bg-stone-50/70">
-                      <td className="sticky left-0 z-10 bg-white px-2 py-2 text-center font-semibold text-stone-600 tabular-nums border-r border-stone-200/80">
+                      <td className="sticky left-0 z-10 bg-white w-[48px] min-w-[48px] max-w-[48px] print:w-auto print:max-w-none px-1.5 py-2 text-center font-semibold text-stone-600 tabular-nums border-r border-stone-200/80">
                         {player.rank || '—'}
                       </td>
-                      <td className="sticky left-[44px] z-10 bg-white px-2.5 py-2 w-[144px] min-w-[144px] max-w-[144px] border-r border-stone-200">
+                      <td className="sticky left-[48px] z-10 bg-white w-[148px] min-w-[148px] max-w-[148px] print:w-auto print:max-w-none px-2.5 py-2 border-r border-stone-200 sticky-col-shadow">
                         <span className="font-medium text-stone-800 truncate block print:whitespace-nowrap">
                           {player.name}
                         </span>
                       </td>
                       <td
-                        className={`sticky left-[188px] z-10 bg-white px-1.5 py-2 text-center tabular-nums font-semibold border-r border-stone-100 ${
-                          player.firstHalfMatches > 0 ? 'text-stone-700' : 'text-stone-300'
+                        className={`w-[58px] min-w-[58px] print:w-auto bg-emerald-50/25 px-2 py-2 text-center tabular-nums font-semibold border-r border-stone-200 ${
+                          player.firstHalfMatches > 0 ? 'text-stone-800' : 'text-stone-300'
                         }`}
                       >
                         {player.firstHalfMatches}
                       </td>
                       <td
-                        className={`sticky left-[228px] z-10 bg-white px-1.5 py-2 text-center tabular-nums font-semibold border-r border-stone-100 ${
-                          player.secondHalfMatches > 0 ? 'text-stone-700' : 'text-stone-300'
-                        }`}
+                        className={`w-[58px] min-w-[58px] print:w-auto px-2 py-2 text-center tabular-nums font-semibold border-r border-stone-200 ${
+                          hasTentativeSecondHalf ? 'bg-gray-100/80' : 'bg-amber-50/20'
+                        } ${player.secondHalfMatches > 0 ? 'text-stone-800' : 'text-stone-300'}`}
                       >
                         {player.secondHalfMatches}
                       </td>
                       <td
-                        className="sticky left-[268px] z-10 bg-white px-1.5 py-2 text-center tabular-nums border-r border-stone-200 sticky-col-shadow"
+                        className="w-[52px] min-w-[52px] print:w-auto bg-stone-50/80 px-2 py-2 text-center tabular-nums border-r-2 border-stone-300"
                         title={`1st Half: ${player.firstHalfMatches} · 2nd Half: ${player.secondHalfMatches} · Total: ${player.scheduledMatches}`}
                       >
                         <span
                           className={
                             player.scheduledMatches > 0
-                              ? 'inline-flex items-center justify-center rounded-full bg-stone-100 text-stone-800 px-1.5 py-0.5 text-[11px] font-bold print:bg-transparent print:px-0 print:text-[9px]'
+                              ? 'inline-flex items-center justify-center min-w-[24px] rounded-full bg-stone-200/80 text-stone-900 px-2 py-0.5 text-[11px] font-bold print:bg-transparent print:px-0 print:min-w-0 print:text-[9px]'
                               : 'text-stone-400 font-medium print:text-[9px]'
                           }
                         >
@@ -352,7 +438,11 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                         return (
                           <td
                             key={match.colIndex}
-                            className={`px-2 py-2 text-center border-r border-stone-100 last:border-r-0 ${getLineCellTintClass(cell)}`}
+                            className={`px-2 py-2 text-center border-r last:border-r-0 ${
+                              match.isTentativeMatch
+                                ? 'border-gray-300/70'
+                                : 'border-stone-100'
+                            } ${getLineCellTintClass(cell, match.isTentativeMatch)}`}
                           >
                             {renderCellContent(cell)}
                           </td>
