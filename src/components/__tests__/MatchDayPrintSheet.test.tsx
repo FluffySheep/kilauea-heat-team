@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MatchDayPrintSheet } from '../MatchDayPrintSheet';
 import { parseSchedulePayload } from '../../lib/sheetParser';
@@ -50,6 +50,23 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(screen.getByText('Recent Ball Activity (9)')).toBeInTheDocument();
     expect(screen.getByText('Latest 5 of 9')).toBeInTheDocument();
     expect(screen.getByText('Topped back up')).toBeInTheDocument();
+  });
+
+  it('renders multiple weeks with Playing column pills when passed a matches array', () => {
+    const { container } = render(
+      <MatchDayPrintSheet
+        schedule={schedule}
+        matches={[schedule.matches[0], schedule.matches[1]]}
+      />
+    );
+
+    const sections = container.querySelectorAll('section');
+    expect(sections.length).toBeGreaterThanOrEqual(2);
+    expect(within(sections[0]).getByText('vs Team Alpha')).toBeInTheDocument();
+    expect(within(sections[1]).getByText('vs Team Beta')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Playing' })).toBeInTheDocument();
+    expect(screen.getAllByText('3-Jan L2')).toHaveLength(2);
+    expect(screen.getAllByText('10-Jan L1')).toHaveLength(2);
   });
 
   it('renders no-lineup fallback and unsynced Balls message cleanly', () => {
@@ -122,7 +139,78 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     await user.click(screen.getByRole('button', { name: /print/i }));
     await user.click(screen.getByRole('menuitem', { name: /download png/i }));
     expect(downloadSpy).toHaveBeenCalledTimes(1);
-    expect(downloadSpy.mock.calls[0][1].dateLabel).toBe('3-Jan');
+    const passedMatches = downloadSpy.mock.calls[0][1] as Array<{ dateLabel: string }>;
+    expect(passedMatches).toHaveLength(1);
+    expect(passedMatches[0].dateLabel).toBe('3-Jan');
+  });
+
+  it('configures number of weeks in PrintMenu via stepper, presets, and input without closing menu', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
+    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+    const downloadSpy = vi
+      .spyOn(matchDayPng, 'downloadMatchDayPng')
+      .mockResolvedValue('match-day-multi.png');
+
+    render(<App />);
+    await user.type(screen.getByLabelText(/team passcode/i), 'secret');
+    await user.click(screen.getByRole('button', { name: /view team schedule/i }));
+
+    await user.click(await screen.findByRole('button', { name: /print/i }));
+    const menu = screen.getByRole('menu');
+    const weeksInput = within(menu).getByLabelText(/number of weeks/i);
+    expect(weeksInput).toHaveValue(1);
+
+    // Stepper + button increases to 2 without closing menu
+    await user.click(within(menu).getByRole('button', { name: /increase weeks/i }));
+    expect(menu).toBeInTheDocument();
+    expect(weeksInput).toHaveValue(2);
+    expect(within(menu).getByText('Next 2 Weeks & Balls')).toBeInTheDocument();
+    expect(within(menu).getByText('3-Jan – 10-Jan · 2 matches')).toBeInTheDocument();
+
+    // Quick-pick 4 wks preset
+    await user.click(within(menu).getByRole('button', { name: '4 wks' }));
+    expect(weeksInput).toHaveValue(4);
+    expect(within(menu).getByText('3-Jan – 31-Jan · 4 matches')).toBeInTheDocument();
+
+    // Quick-pick All preset
+    const allBtn = within(menu).getByRole('button', { name: /^All \(\d+\)$/ });
+    const expectedAll = Number(allBtn.textContent?.match(/\d+/)?.[0] ?? 0);
+    await user.click(allBtn);
+    expect(weeksInput).toHaveValue(expectedAll);
+
+    // Typing directly into input updates live and clamps above maxWeeks
+    fireEvent.change(weeksInput, { target: { value: '3' } });
+    expect(weeksInput).toHaveValue(3);
+    expect(within(menu).getByText('3-Jan – 17-Jan · 3 matches')).toBeInTheDocument();
+
+    fireEvent.change(weeksInput, { target: { value: '99' } });
+    expect(weeksInput).toHaveValue(expectedAll);
+
+    // Quick-pick 2 wks preset
+    await user.click(within(menu).getByRole('button', { name: '2 wks' }));
+    expect(weeksInput).toHaveValue(2);
+    expect(within(menu).getByText('2-week image for group chats')).toBeInTheDocument();
+    expect(within(menu).getByText('Portrait 2-week lineup & balls')).toBeInTheDocument();
+
+    // Print / Save PDF renders both selected matches in print-match-day-section
+    await user.click(within(menu).getByRole('menuitem', { name: /print \/ save pdf/i }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    const matchDaySection = screen.getByTestId('print-match-day-section');
+    expect(matchDaySection).toHaveTextContent('vs Team Alpha');
+    expect(matchDaySection).toHaveTextContent('vs Team Beta');
+
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+
+    // Download PNG passes the 2 selected matches
+    await user.click(screen.getByRole('button', { name: /print/i }));
+    await user.click(screen.getByRole('menuitem', { name: /download png/i }));
+    expect(downloadSpy).toHaveBeenCalledTimes(1);
+    const passedMatches = downloadSpy.mock.calls[0][1] as Array<{ dateLabel: string }>;
+    expect(passedMatches.map((m) => m.dateLabel)).toEqual(['3-Jan', '10-Jan']);
   });
 
   it('disables Next Match PNG and PDF options when all matches are in the past', async () => {

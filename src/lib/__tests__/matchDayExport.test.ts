@@ -3,6 +3,7 @@ import {
   buildMatchDayExportData,
   buildMatchDayFilename,
   getNextUpcomingMatch,
+  getUpcomingMatches,
 } from '../matchDayExport';
 import { downloadMatchDayPng, renderMatchDayCanvas } from '../matchDayPng';
 import { parseSchedulePayload } from '../sheetParser';
@@ -67,6 +68,30 @@ describe('matchDayExport', () => {
     expect(getNextUpcomingMatch(allPast)).toBeNull();
   });
 
+  it('lists and slices upcoming non-BYE matches cleanly with getUpcomingMatches', () => {
+    const schedule = parseSchedulePayload(
+      TEST_SCHEDULE_PAYLOAD,
+      new Date('2026-12-27T20:00:00Z')
+    );
+    expect(getUpcomingMatches(schedule, 1).map((m) => m.dateLabel)).toEqual(['3-Jan']);
+    expect(getUpcomingMatches(schedule, 2).map((m) => m.dateLabel)).toEqual(['3-Jan', '10-Jan']);
+    expect(getUpcomingMatches(schedule, 4).map((m) => m.dateLabel)).toEqual([
+      '3-Jan',
+      '10-Jan',
+      '17-Jan',
+      '31-Jan',
+    ]);
+    const allUpcoming = getUpcomingMatches(schedule);
+    expect(allUpcoming.some((m) => m.isBye)).toBe(false);
+    expect(allUpcoming.length).toBeGreaterThan(4);
+
+    const allPast = parseSchedulePayload(
+      TEST_SCHEDULE_PAYLOAD,
+      new Date('2028-01-01T00:00:00Z')
+    );
+    expect(getUpcomingMatches(allPast)).toEqual([]);
+  });
+
   it('builds line pairings with ball balances, trimmed name matching, court totals, and capped recent log', () => {
     const schedule = parseSchedulePayload(
       TEST_SCHEDULE_PAYLOAD,
@@ -75,6 +100,7 @@ describe('matchDayExport', () => {
     const jan3 = schedule.matches[0];
     const data = buildMatchDayExportData(schedule, jan3, 'Dec 27, 2026');
 
+    expect(data.matches).toHaveLength(1);
     expect(data.hasAssignedLineup).toBe(true);
     expect(data.lines).toHaveLength(3);
     expect(data.lines[0].displayLabel).toBe('Line 1');
@@ -108,11 +134,39 @@ describe('matchDayExport', () => {
       lineNumber: 1,
       isTentative: false,
     });
+    expect(mayaBallRow?.matchAssignments).toEqual([
+      { dateLabel: '3-Jan', label: 'Line 1', lineNumber: 1, isTentative: false },
+    ]);
 
     // Recent log capped at 5 newest entries (fixture has 9)
     expect(data.balls.totalLogCount).toBe(9);
     expect(data.balls.recentLog).toHaveLength(5);
     expect(data.balls.recentLog[0].notes).toBe('Topped back up');
+  });
+
+  it('builds multi-week export data with per-week ball matchAssignments', () => {
+    const schedule = parseSchedulePayload(
+      TEST_SCHEDULE_PAYLOAD,
+      new Date('2026-12-27T20:00:00Z')
+    );
+    const twoWeeks = getUpcomingMatches(schedule, 2);
+    const data = buildMatchDayExportData(schedule, twoWeeks, 'Dec 27, 2026');
+
+    expect(data.matches).toHaveLength(2);
+    expect(data.matches[0].match.vsTeam).toBe('Team Alpha');
+    expect(data.matches[1].match.vsTeam).toBe('Team Beta');
+
+    // Claire Santos plays Line 2 on 3-Jan and Line 1 on 10-Jan
+    const claireRow = data.balls.sections[0].rows.find((r) => r.name === 'Claire Santos');
+    expect(claireRow?.matchAssignments).toEqual([
+      { dateLabel: '3-Jan', label: 'Line 2', lineNumber: 2, isTentative: false },
+      { dateLabel: '10-Jan', label: 'Line 1', lineNumber: 1, isTentative: false },
+    ]);
+    expect(claireRow?.matchAssignment).toEqual({
+      label: 'Line 2',
+      lineNumber: 2,
+      isTentative: false,
+    });
   });
 
   it('handles tentative lineups, unbucketed assigned players, unassigned matches, and missing Balls sheet', () => {
@@ -156,7 +210,7 @@ describe('matchDayExport', () => {
     expect(feb14Data.availableMen).toHaveLength(2);
   });
 
-  it('builds readable PNG filenames for normal matches and BYEs', () => {
+  it('builds readable PNG filenames for single matches, BYEs, and multi-week ranges', () => {
     const schedule = parseSchedulePayload(
       TEST_SCHEDULE_PAYLOAD,
       new Date('2026-12-27T20:00:00Z')
@@ -166,6 +220,9 @@ describe('matchDayExport', () => {
     );
     const byeMatch = schedule.matches.find((m) => m.isBye)!;
     expect(buildMatchDayFilename(schedule, byeMatch)).toBe('match-day-2027-01-24.png');
+    expect(buildMatchDayFilename(schedule, [schedule.matches[0], schedule.matches[1]])).toBe(
+      'match-day-2027-01-03-to-2027-01-10-2wks.png'
+    );
   });
 
   it('renders a 2x Canvas PNG and triggers download with the expected filename', async () => {
@@ -224,5 +281,43 @@ describe('matchDayExport', () => {
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(capturedDownload).toBe('match-day-2027-01-03-vs-team-alpha.png');
+  });
+
+  it('renders multi-week Canvas PNG with both opponents and taller height', () => {
+    const schedule = parseSchedulePayload(
+      TEST_SCHEDULE_PAYLOAD,
+      new Date('2026-12-27T20:00:00Z')
+    );
+    const oneWeekData = buildMatchDayExportData(schedule, [schedule.matches[0]], 'Dec 27, 2026');
+    const twoWeekData = buildMatchDayExportData(
+      schedule,
+      [schedule.matches[0], schedule.matches[1]],
+      'Dec 27, 2026'
+    );
+
+    const { ctx: ctx1 } = createMockCanvas2dContext();
+    const { ctx: ctx2, fillTextCalls: calls2 } = createMockCanvas2dContext();
+    const realCreateElement = document.createElement.bind(document);
+    let idx = 0;
+
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = realCreateElement(tagName);
+      if (tagName.toLowerCase() === 'canvas') {
+        const chosen = idx === 0 ? ctx1 : ctx2;
+        idx += 1;
+        vi.spyOn(el as HTMLCanvasElement, 'getContext').mockReturnValue(chosen);
+      }
+      return el;
+    });
+
+    const singleCanvas = renderMatchDayCanvas(oneWeekData);
+    const multiCanvas = renderMatchDayCanvas(twoWeekData);
+
+    expect(multiCanvas.width).toBe(1720);
+    expect(multiCanvas.height).toBeGreaterThan(singleCanvas.height);
+    expect(calls2.some((t) => t.includes('Team Alpha'))).toBe(true);
+    expect(calls2.some((t) => t.includes('Team Beta'))).toBe(true);
+    expect(calls2.some((t) => t === 'Playing')).toBe(true);
+    expect(calls2.some((t) => t.includes('3-Jan L2, 10-Jan L1'))).toBe(true);
   });
 });

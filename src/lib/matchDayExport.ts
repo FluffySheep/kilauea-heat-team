@@ -42,12 +42,20 @@ export interface MatchDayUnbucketedAssignedEntry {
   balls: PlayerBallBalance | null;
 }
 
+export interface MatchDayBallAssignment {
+  dateLabel: string;
+  label: string;
+  lineNumber: 1 | 2 | 3 | null;
+  isTentative: boolean;
+}
+
 export interface MatchDayBallRow extends PlayerBallBalance {
   matchAssignment: {
     label: string;
     lineNumber: 1 | 2 | 3 | null;
     isTentative: boolean;
   } | null;
+  matchAssignments: MatchDayBallAssignment[];
 }
 
 export interface MatchDayBallSection {
@@ -73,12 +81,8 @@ export interface MatchDayBallsSummary {
   totalLogCount: number;
 }
 
-export interface MatchDayExportData {
-  title: string;
-  captainName: string;
-  generatedDateLabel: string;
+export interface MatchDaySingleMatchData {
   match: MatchColumn;
-  maxCombinedRating: number;
   availabilitySummary: {
     womenAvailable: number;
     womenTotal: number;
@@ -100,6 +104,14 @@ export interface MatchDayExportData {
   availableOther: MatchDayPlayerWithBalls[];
   questionablePlayers: MatchDayPlayerWithBalls[];
   unavailablePlayers: MatchDayPlayerWithBalls[];
+}
+
+export interface MatchDayExportData extends MatchDaySingleMatchData {
+  title: string;
+  captainName: string;
+  generatedDateLabel: string;
+  maxCombinedRating: number;
+  matches: MatchDaySingleMatchData[];
   balls: MatchDayBallsSummary;
 }
 
@@ -114,58 +126,78 @@ function slugifySegment(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export function getUpcomingMatches(
+  schedule: ParsedSchedule,
+  maxWeeks?: number
+): MatchColumn[] {
+  const visibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+
+  const visibleUpcomingNonBye = visibleMatches.filter((m) => !m.isPast && !m.isBye);
+  const allUpcomingNonBye = schedule.matches.filter((m) => !m.isPast && !m.isBye);
+  const visibleUpcomingAny = visibleMatches.filter((m) => !m.isPast);
+  const allUpcomingAny = schedule.matches.filter((m) => !m.isPast);
+
+  const candidates =
+    visibleUpcomingNonBye.length > 0
+      ? visibleUpcomingNonBye
+      : allUpcomingNonBye.length > 0
+        ? allUpcomingNonBye
+        : visibleUpcomingAny.length > 0
+          ? visibleUpcomingAny
+          : allUpcomingAny;
+
+  if (maxWeeks !== undefined) {
+    return candidates.slice(0, Math.max(1, Math.floor(maxWeeks)));
+  }
+  return candidates;
+}
+
 export function getNextUpcomingMatch(schedule: ParsedSchedule): MatchColumn | null {
   const visibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
   return (
     visibleMatches.find((m) => m.isNext && !m.isBye) ??
     visibleMatches.find((m) => m.isNext) ??
     schedule.matches.find((m) => m.isNext) ??
-    visibleMatches.find((m) => !m.isPast && !m.isBye) ??
-    visibleMatches.find((m) => !m.isPast) ??
+    getUpcomingMatches(schedule, 1)[0] ??
     null
   );
 }
 
 export function buildMatchDayFilename(
   _schedule: ParsedSchedule,
-  match: MatchColumn
+  matchOrMatches: MatchColumn | MatchColumn[]
 ): string {
-  const dateSlug = slugifySegment(match.isoDate || match.dateLabel || 'next-match') || 'next-match';
-  if (!match.isBye && match.vsTeam.trim()) {
-    const oppSlug = slugifySegment(match.vsTeam).slice(0, 28).replace(/-+$/g, '');
-    if (oppSlug) {
-      return `match-day-${dateSlug}-vs-${oppSlug}.png`;
-    }
+  const targetMatches = Array.isArray(matchOrMatches) ? matchOrMatches : [matchOrMatches];
+  if (targetMatches.length === 0) {
+    return 'match-day.png';
   }
-  return `match-day-${dateSlug}.png`;
+  if (targetMatches.length === 1) {
+    const match = targetMatches[0];
+    const dateSlug =
+      slugifySegment(match.isoDate || match.dateLabel || 'next-match') || 'next-match';
+    if (!match.isBye && match.vsTeam.trim()) {
+      const oppSlug = slugifySegment(match.vsTeam).slice(0, 28).replace(/-+$/g, '');
+      if (oppSlug) {
+        return `match-day-${dateSlug}-vs-${oppSlug}.png`;
+      }
+    }
+    return `match-day-${dateSlug}.png`;
+  }
+
+  const first = targetMatches[0];
+  const last = targetMatches[targetMatches.length - 1];
+  const firstSlug = slugifySegment(first.isoDate || first.dateLabel || 'start') || 'start';
+  const lastSlug = slugifySegment(last.isoDate || last.dateLabel || 'end') || 'end';
+  return `match-day-${firstSlug}-to-${lastSlug}-${targetMatches.length}wks.png`;
 }
 
-export function buildMatchDayExportData(
+function buildSingleMatchData(
   schedule: ParsedSchedule,
   match: MatchColumn,
-  generatedDateLabel?: string
-): MatchDayExportData {
-  const resolvedDateLabel =
-    generatedDateLabel ??
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: schedule.timeZone,
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(new Date());
-
-  const ballsByPlayer = new Map<string, PlayerBallBalance>();
-  for (const entry of schedule.balls.players) {
-    ballsByPlayer.set(normalizePlayerKey(entry.name), entry);
-  }
-
-  const scheduleByPlayer = new Map<string, PlayerRow>();
-  for (const player of schedule.players) {
-    scheduleByPlayer.set(normalizePlayerKey(player.name), player);
-  }
-
-  const hasBallsData = schedule.balls.players.length > 0;
-  const maxCombinedRating = inferMaxCombinedRating(schedule.title);
+  ballsByPlayer: Map<string, PlayerBallBalance>,
+  hasBallsData: boolean,
+  maxCombinedRating: number
+): MatchDaySingleMatchData {
   const availabilitySummary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
   const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombinedRating);
 
@@ -251,6 +283,62 @@ export function buildMatchDayExportData(
     }
   }
 
+  return {
+    match,
+    availabilitySummary,
+    hasAssignedLineup: analysis.hasAssignedLineup,
+    assignedValidCount: analysis.assignedValidCount,
+    assignedHasErrors: analysis.assignedHasErrors,
+    requiredLines: analysis.requiredLines,
+    maxLegalLines: analysis.maxLegalLines,
+    shortfallReason: analysis.shortfallReason,
+    lines,
+    unbucketedAssigned,
+    availableWomen,
+    availableMen,
+    availableOther,
+    questionablePlayers,
+    unavailablePlayers,
+  };
+}
+
+export function buildMatchDayExportData(
+  schedule: ParsedSchedule,
+  matchOrMatches: MatchColumn | MatchColumn[],
+  generatedDateLabel?: string
+): MatchDayExportData {
+  const targetMatches = Array.isArray(matchOrMatches) ? matchOrMatches : [matchOrMatches];
+  if (targetMatches.length === 0) {
+    throw new Error('At least one match is required to build match-day export data.');
+  }
+
+  const resolvedDateLabel =
+    generatedDateLabel ??
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: schedule.timeZone,
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(new Date());
+
+  const ballsByPlayer = new Map<string, PlayerBallBalance>();
+  for (const entry of schedule.balls.players) {
+    ballsByPlayer.set(normalizePlayerKey(entry.name), entry);
+  }
+
+  const scheduleByPlayer = new Map<string, PlayerRow>();
+  for (const player of schedule.players) {
+    scheduleByPlayer.set(normalizePlayerKey(player.name), player);
+  }
+
+  const hasBallsData = schedule.balls.players.length > 0;
+  const maxCombinedRating = inferMaxCombinedRating(schedule.title);
+
+  const matchDataList = targetMatches.map((match) =>
+    buildSingleMatchData(schedule, match, ballsByPlayer, hasBallsData, maxCombinedRating)
+  );
+  const firstMatchData = matchDataList[0];
+
   const totalPlayers = schedule.balls.players.length;
   const totalDistributed = schedule.balls.players.reduce((sum, p) => sum + p.distributed, 0);
   const totalUsed = schedule.balls.players.reduce((sum, p) => sum + p.used, 0);
@@ -266,18 +354,33 @@ export function buildMatchDayExportData(
 
   const toBallRow = (entry: PlayerBallBalance): MatchDayBallRow => {
     const matchedPlayer = scheduleByPlayer.get(normalizePlayerKey(entry.name));
-    const cell = matchedPlayer?.cells[match.colIndex];
+    const matchAssignments: MatchDayBallAssignment[] = [];
+    for (const m of targetMatches) {
+      const cell = matchedPlayer?.cells[m.colIndex];
+      if (cell?.status === 'assigned') {
+        matchAssignments.push({
+          dateLabel: m.dateLabel,
+          label: cell.label || 'Playing',
+          lineNumber: getAssignedLineNumber(cell.label),
+          isTentative: cell.isTentativeLineup,
+        });
+      }
+    }
+
+    const firstCell = matchedPlayer?.cells[targetMatches[0].colIndex];
     const matchAssignment =
-      cell?.status === 'assigned'
+      firstCell?.status === 'assigned'
         ? {
-            label: cell.label || 'Playing',
-            lineNumber: getAssignedLineNumber(cell.label),
-            isTentative: cell.isTentativeLineup,
+            label: firstCell.label || 'Playing',
+            lineNumber: getAssignedLineNumber(firstCell.label),
+            isTentative: firstCell.isTentativeLineup,
           }
         : null;
+
     return {
       ...entry,
       matchAssignment,
+      matchAssignments,
     };
   };
 
@@ -314,22 +417,9 @@ export function buildMatchDayExportData(
     title: schedule.title,
     captainName: schedule.captainName,
     generatedDateLabel: resolvedDateLabel,
-    match,
     maxCombinedRating,
-    availabilitySummary,
-    hasAssignedLineup: analysis.hasAssignedLineup,
-    assignedValidCount: analysis.assignedValidCount,
-    assignedHasErrors: analysis.assignedHasErrors,
-    requiredLines: analysis.requiredLines,
-    maxLegalLines: analysis.maxLegalLines,
-    shortfallReason: analysis.shortfallReason,
-    lines,
-    unbucketedAssigned,
-    availableWomen,
-    availableMen,
-    availableOther,
-    questionablePlayers,
-    unavailablePlayers,
+    ...firstMatchData,
+    matches: matchDataList,
     balls: {
       hasBallsSheet: schedule.hasBallsSheet,
       hasBallsData,

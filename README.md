@@ -4,7 +4,7 @@ Simple, read-only web viewer for the **`Schedule`**, **`Waivers`**, and **`Balls
 
 ## Features
 - **Schedule Grid & Mobile List:** Shows weekly Date, Time, Vs Team, Location, Women/Men roster with NTRP ranks, yellow schedule-change highlights, `?` tentative markers, color-coded Line 1/2/3 pills, 3-line ≤ 7.0 mixed doubles check, and 1-page landscape printing that includes both the schedule and team checklist (waivers & schedule-sent status).
-- **Next Match & Balls Export (PNG & PDF):** From the **Print** menu, download the next upcoming match lineup together with ball distribution balances as a high-DPI PNG (for attaching to group chats) or print/save it as a 1-page portrait PDF.
+- **Next Match & Balls Export (PNG & PDF):** From the **Print** menu, choose how many upcoming weeks (1 to all remaining) to include with ball distribution balances and download as a high-DPI PNG (for attaching to group chats) or print/save as a portrait PDF.
 - **Team Checklist Tab:** Displays team waiver completion and schedule-sent status from the dedicated `Waivers` tab in Google Sheets without cluttering the schedule.
 - **Balls Tab:** Tracks ball distributions, usage, on-hand balances, refill alerts, and the activity log from the dedicated `Balls` tab in Google Sheets.
 - **Privacy by Design:** Phone numbers, opposing captain details, per-line win %, and `Team Matchups` remain strictly inside Google Sheets. `apps-script/Code.gs` strips them server-side before returning JSON, and the web app never renders them.

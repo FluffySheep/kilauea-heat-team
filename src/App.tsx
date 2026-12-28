@@ -18,7 +18,7 @@ import {
   getTeamBrandName,
 } from './lib/api';
 import { parseSchedulePayload } from './lib/sheetParser';
-import { getNextUpcomingMatch } from './lib/matchDayExport';
+import { getUpcomingMatches } from './lib/matchDayExport';
 import { downloadMatchDayPng } from './lib/matchDayPng';
 import type { ParsedSchedule } from './types/schedule';
 import { PasscodeGate } from './components/PasscodeGate';
@@ -62,6 +62,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('schedule');
   const [viewMode, setViewMode] = useState<ScheduleViewMode>(getDefaultView);
   const [printMode, setPrintMode] = useState<'full' | 'next-match'>('full');
+  const [printWeeks, setPrintWeeks] = useState<number>(1);
   const [isExportingPng, setIsExportingPng] = useState<boolean>(false);
 
   const loadWithPasscode = useCallback(
@@ -172,7 +173,12 @@ export function App() {
     year: 'numeric',
   }).format(new Date());
 
-  const nextMatch = getNextUpcomingMatch(schedule);
+  const upcomingMatches = getUpcomingMatches(schedule);
+  const effectivePrintWeeks =
+    upcomingMatches.length > 0
+      ? Math.min(Math.max(1, printWeeks), upcomingMatches.length)
+      : 1;
+  const selectedPrintMatches = upcomingMatches.slice(0, effectivePrintWeeks);
 
   const handlePrintFull = () => {
     flushSync(() => setPrintMode('full'));
@@ -180,17 +186,17 @@ export function App() {
   };
 
   const handlePrintNextMatch = () => {
-    if (!nextMatch) return;
+    if (selectedPrintMatches.length === 0) return;
     flushSync(() => setPrintMode('next-match'));
     window.print();
   };
 
   const handleDownloadNextMatchPng = async () => {
-    if (!nextMatch || isExportingPng) return;
+    if (selectedPrintMatches.length === 0 || isExportingPng) return;
     setIsExportingPng(true);
     setRefreshError(null);
     try {
-      await downloadMatchDayPng(schedule, nextMatch, printedDate);
+      await downloadMatchDayPng(schedule, selectedPrintMatches, printedDate);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to export match-day PNG.';
@@ -299,7 +305,9 @@ export function App() {
             )}
 
             <PrintMenu
-              nextMatch={nextMatch}
+              upcomingMatches={upcomingMatches}
+              selectedWeeks={effectivePrintWeeks}
+              onChangeWeeks={setPrintWeeks}
               isExportingPng={isExportingPng}
               onPrintFull={handlePrintFull}
               onPrintNextMatch={handlePrintNextMatch}
@@ -384,9 +392,9 @@ export function App() {
           </div>
         )}
 
-        {printMode === 'next-match' && nextMatch && (
+        {printMode === 'next-match' && selectedPrintMatches.length > 0 && (
           <div data-testid="print-match-day-section" className="hidden print:block">
-            <MatchDayPrintSheet schedule={schedule} match={nextMatch} />
+            <MatchDayPrintSheet schedule={schedule} matches={selectedPrintMatches} />
           </div>
         )}
       </main>
