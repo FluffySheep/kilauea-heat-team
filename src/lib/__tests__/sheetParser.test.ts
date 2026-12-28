@@ -75,6 +75,47 @@ describe('classifyAvailabilityCell', () => {
       isScheduleChange: true,
     });
   });
+
+  it('simplifies annotated ? and X cells to bare symbols while keeping rawValue and Line #? intact', () => {
+    const tentativeCases = [
+      '? ⚠️ 6.0 8am',
+      '? (6.0 8am)',
+      '? ⚠️ 6.0 9:30',
+      '? (17 or 24)',
+      '? (if needed)',
+      '? (1 of 2)',
+      'if needed',
+      'maybe',
+      'TBD',
+    ];
+    for (const raw of tentativeCases) {
+      expect(classifyAvailabilityCell(raw, '#ffffff')).toMatchObject({
+        rawValue: raw.trim(),
+        status: 'tentative',
+        label: '?',
+        isTentativeLineup: false,
+      });
+    }
+
+    const unavailableCases = ['X (6.0 Ewa)', 'x - travel', 'x', 'X'];
+    for (const raw of unavailableCases) {
+      expect(classifyAvailabilityCell(raw, '#ffffff')).toMatchObject({
+        rawValue: raw.trim(),
+        status: 'unavailable',
+        label: 'X',
+        isTentativeLineup: false,
+      });
+    }
+
+    for (const raw of ['Line 1?', 'Line 2?', 'Line 3?']) {
+      expect(classifyAvailabilityCell(raw, '#ffffff')).toMatchObject({
+        rawValue: raw,
+        status: 'assigned',
+        label: raw,
+        isTentativeLineup: true,
+      });
+    }
+  });
 });
 
 describe('parseSchedulePayload', () => {

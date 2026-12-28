@@ -309,4 +309,62 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getAllByText('2/1 (3)').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByTitle('Tentative lineup').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('renders simplified ? and X badges without verbose sheet annotations in ScheduleTable and MatchList while keeping Line 1?', async () => {
+    const user = userEvent.setup();
+    const withAnnotatedCells = {
+      updatedAt: '2026-12-27T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan', '24-Jan', '7-Feb', '14-Feb'],
+        ['', '', 'Time', '9:30 AM', '12:30 PM', '9:30 AM', '9:30 AM', '1:30 PM'],
+        ['', '', 'Vs Team', 'Opp 1', 'Opp 2', 'Opp 3', 'Opp 4', 'Opp 5'],
+        ['', '', '', '', '', '', '', ''],
+        ['Rank', 'Name', '1H / 2H (Tot)', 'Park', 'Park', 'Park', 'Park', 'Park'],
+        ['3.0', 'Claire Santos', '0 / 0 (0)', '? ⚠️ 6.0 8am', '? (6.0 8am)', '? (17 or 24)', '? (if needed)', 'X (6.0 Ewa)'],
+        ['3.5', 'Hannah Park', '0 / 1 (1)', '', '? (1 of 2)', 'Line 1?', '', ''],
+        ['', '', '', '', '', '', '', ''],
+        ['4.0', 'Alex Rivera', '0 / 1 (1)', '', '', 'Line 1?', '', ''],
+      ],
+      backgrounds: Array.from({ length: 10 }, () => Array(8).fill('#ffffff')),
+    };
+    const parsed = parseSchedulePayload(withAnnotatedCells, new Date('2026-12-27T20:00:00Z'));
+    const hiddenNotes = ['6.0 8am', '6.0 Ewa', '17 or 24', 'if needed', '1 of 2', '⚠️'];
+
+    const { container, unmount } = render(<ScheduleTable schedule={parsed} />);
+    const tableText = container.textContent ?? '';
+    for (const note of hiddenNotes) {
+      expect(tableText).not.toContain(note);
+    }
+    const tentativeBadges = screen.getAllByTitle('Questionable / Tentative');
+    expect(tentativeBadges).toHaveLength(5);
+    for (const badge of tentativeBadges) {
+      expect(badge).toHaveTextContent('?');
+    }
+    const unavailableBadges = screen.getAllByTitle('Not available');
+    expect(unavailableBadges).toHaveLength(1);
+    expect(unavailableBadges[0]).toHaveTextContent('X');
+    expect(screen.getAllByText('Line 1?')).toHaveLength(2);
+    unmount();
+
+    const listRender = render(<MatchList schedule={parsed} />);
+    // 3-Jan is expanded by default; expand the remaining 4 match cards
+    const rosterButtons = screen.getAllByRole('button', { name: /roster/i });
+    for (let i = 1; i < rosterButtons.length; i++) {
+      await user.click(rosterButtons[i]);
+    }
+    const listText = listRender.container.textContent ?? '';
+    for (const note of hiddenNotes) {
+      expect(listText).not.toContain(note);
+    }
+    const listTentativeBadges = screen.getAllByTitle('Questionable / Tentative');
+    expect(listTentativeBadges).toHaveLength(5);
+    for (const badge of listTentativeBadges) {
+      expect(badge).toHaveTextContent('?');
+    }
+    expect(screen.getAllByText('X')).toHaveLength(1);
+    expect(screen.getAllByText('Line 1?').length).toBeGreaterThanOrEqual(2);
+  });
 });

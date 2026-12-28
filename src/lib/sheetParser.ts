@@ -193,16 +193,17 @@ export function classifyAvailabilityCell(
     /^x[\s\-:(]/i.test(trimmed)
   ) {
     status = 'unavailable';
-    label = lower === 'x' ? 'X' : trimmed;
+    label = 'X';
   } else if (
     lower === '?' ||
     lower === 'maybe' ||
     lower === 'tentative' ||
     lower === 'tbd' ||
-    lower.startsWith('?')
+    lower.startsWith('?') ||
+    /^if\s+needed\b/i.test(trimmed)
   ) {
     status = 'tentative';
-    label = trimmed;
+    label = '?';
   } else if (lower === 'yes' || lower === 'avail' || lower === 'available' || lower === 'ok') {
     status = 'available';
     label = 'Available';
