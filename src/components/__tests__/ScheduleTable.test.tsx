@@ -75,6 +75,7 @@ describe('Simplified schedule & waivers views', () => {
     expect(container.querySelectorAll('a[href^="tel:"]')).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: /print/i }));
+    await user.click(screen.getByRole('menuitem', { name: /full schedule/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
   });
@@ -166,6 +167,7 @@ describe('Simplified schedule & waivers views', () => {
     expect(waiversSection).toHaveTextContent('Available all');
 
     await user.click(screen.getByRole('button', { name: /print/i }));
+    await user.click(screen.getByRole('menuitem', { name: /full schedule/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
   });

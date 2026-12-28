@@ -118,4 +118,21 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  .print-match-day-table {
+    width: 100% !important;
+    font-size: 9.5px !important;
+    line-height: 1.25 !important;
+  }
+
+  .print-match-day-table th,
+  .print-match-day-table td {
+    padding: 3px 6px !important;
+    border-color: #d6d3d1 !important;
+  }
+
+  .print-match-day-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

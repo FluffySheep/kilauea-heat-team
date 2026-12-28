@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   AlertCircle,
   CalendarDays,
@@ -8,7 +9,6 @@ import {
   List,
   Loader2,
   Lock,
-  Printer,
   RefreshCw,
 } from 'lucide-react';
 import {
@@ -18,12 +18,16 @@ import {
   getTeamBrandName,
 } from './lib/api';
 import { parseSchedulePayload } from './lib/sheetParser';
+import { getNextUpcomingMatch } from './lib/matchDayExport';
+import { downloadMatchDayPng } from './lib/matchDayPng';
 import type { ParsedSchedule } from './types/schedule';
 import { PasscodeGate } from './components/PasscodeGate';
 import { ScheduleTable } from './components/ScheduleTable';
 import { MatchList } from './components/MatchList';
 import { WaiversTable } from './components/WaiversTable';
 import { BallsTracker } from './components/BallsTracker';
+import { MatchDayPrintSheet } from './components/MatchDayPrintSheet';
+import { PrintMenu } from './components/PrintMenu';
 
 const STORAGE_PASSCODE_KEY = 'kh_team_passcode';
 type ActiveTab = 'schedule' | 'waivers' | 'balls';
@@ -57,6 +61,8 @@ export function App() {
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('schedule');
   const [viewMode, setViewMode] = useState<ScheduleViewMode>(getDefaultView);
+  const [printMode, setPrintMode] = useState<'full' | 'next-match'>('full');
+  const [isExportingPng, setIsExportingPng] = useState<boolean>(false);
 
   const loadWithPasscode = useCallback(
     async (code: string, remember: boolean, isRefreshAction = false) => {
@@ -113,6 +119,13 @@ export function App() {
     void loadWithPasscode(activePasscode, true, false);
   }, [isConfigured, activePasscode, schedule, loadWithPasscode]);
 
+  useEffect(() => {
+    if (printMode === 'full') return;
+    const handleAfterPrint = () => setPrintMode('full');
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => window.removeEventListener('afterprint', handleAfterPrint);
+  }, [printMode]);
+
   const handleRefresh = () => {
     if (!activePasscode) return;
     const remember = Boolean(localStorage.getItem(STORAGE_PASSCODE_KEY));
@@ -159,8 +172,41 @@ export function App() {
     year: 'numeric',
   }).format(new Date());
 
+  const nextMatch = getNextUpcomingMatch(schedule);
+
+  const handlePrintFull = () => {
+    flushSync(() => setPrintMode('full'));
+    window.print();
+  };
+
+  const handlePrintNextMatch = () => {
+    if (!nextMatch) return;
+    flushSync(() => setPrintMode('next-match'));
+    window.print();
+  };
+
+  const handleDownloadNextMatchPng = async () => {
+    if (!nextMatch || isExportingPng) return;
+    setIsExportingPng(true);
+    setRefreshError(null);
+    try {
+      await downloadMatchDayPng(schedule, nextMatch, printedDate);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to export match-day PNG.';
+      setRefreshError(msg);
+    } finally {
+      setIsExportingPng(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#fafaf9] text-stone-900 print:min-h-0 print:bg-white">
+      {printMode === 'next-match' && (
+        <style data-testid="print-portrait-page-style">
+          {'@page { size: portrait; margin: 0.35in; }'}
+        </style>
+      )}
       <header className="bg-white border-b border-stone-200 print:border-stone-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 print:px-0 print:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-baseline print:justify-between gap-3">
           <div>
@@ -252,15 +298,13 @@ export function App() {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-stone-700 cursor-pointer"
-              title="Print schedule and team checklist"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Print</span>
-            </button>
+            <PrintMenu
+              nextMatch={nextMatch}
+              isExportingPng={isExportingPng}
+              onPrintFull={handlePrintFull}
+              onPrintNextMatch={handlePrintNextMatch}
+              onDownloadNextMatchPng={() => void handleDownloadNextMatchPng()}
+            />
 
             <button
               type="button"
@@ -299,7 +343,13 @@ export function App() {
         <div
           data-testid="print-schedule-section"
           className={
-            activeTab === 'schedule' && viewMode === 'grid' ? 'block' : 'hidden print:block'
+            printMode === 'next-match'
+              ? activeTab === 'schedule' && viewMode === 'grid'
+                ? 'block print:hidden'
+                : 'hidden'
+              : activeTab === 'schedule' && viewMode === 'grid'
+                ? 'block'
+                : 'hidden print:block'
           }
         >
           <ScheduleTable schedule={schedule} />
@@ -315,9 +365,13 @@ export function App() {
           <div
             data-testid="print-waivers-section"
             className={
-              activeTab === 'waivers'
-                ? 'block print:break-inside-avoid'
-                : 'hidden print:block print:break-inside-avoid'
+              printMode === 'next-match'
+                ? activeTab === 'waivers'
+                  ? 'block print:hidden'
+                  : 'hidden'
+                : activeTab === 'waivers'
+                  ? 'block print:break-inside-avoid'
+                  : 'hidden print:block print:break-inside-avoid'
             }
           >
             <WaiversTable schedule={schedule} />
@@ -327,6 +381,12 @@ export function App() {
         {activeTab === 'balls' && (
           <div className="print:hidden">
             <BallsTracker schedule={schedule} />
+          </div>
+        )}
+
+        {printMode === 'next-match' && nextMatch && (
+          <div data-testid="print-match-day-section" className="hidden print:block">
+            <MatchDayPrintSheet schedule={schedule} match={nextMatch} />
           </div>
         )}
       </main>
