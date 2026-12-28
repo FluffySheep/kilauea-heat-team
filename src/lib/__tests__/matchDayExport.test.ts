@@ -40,6 +40,22 @@ function createMockCanvas2dContext() {
   return { ctx, fillTextCalls };
 }
 
+function makeHomeAwaySchedulePayload(): RawSheetPayload {
+  return {
+    ...TEST_SCHEDULE_PAYLOAD,
+    rows: TEST_SCHEDULE_PAYLOAD.rows.map((row, rIdx) => {
+      if (rIdx === 5) {
+        return row.map((cell, cIdx) => {
+          if (cIdx === 3) return 'Park A (Home)';
+          if (cIdx === 4) return 'Park B (Away)';
+          return cell;
+        });
+      }
+      return row;
+    }),
+  };
+}
+
 describe('matchDayExport', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -52,7 +68,6 @@ describe('matchDayExport', () => {
     );
     expect(getNextUpcomingMatch(firstMatchSchedule)?.dateLabel).toBe('3-Jan');
 
-    // After 17-Jan (next column is 24-Jan BYE, followed by 31-Jan Team Delta)
     const afterJan17 = parseSchedulePayload(
       TEST_SCHEDULE_PAYLOAD,
       new Date('2027-01-19T20:00:00Z')
@@ -60,7 +75,6 @@ describe('matchDayExport', () => {
     expect(getNextUpcomingMatch(afterJan17)?.dateLabel).toBe('31-Jan');
     expect(getNextUpcomingMatch(afterJan17)?.vsTeam).toBe('Team Delta');
 
-    // All matches in the past -> returns null
     const allPast = parseSchedulePayload(
       TEST_SCHEDULE_PAYLOAD,
       new Date('2028-01-01T00:00:00Z')
@@ -92,81 +106,30 @@ describe('matchDayExport', () => {
     expect(getUpcomingMatches(allPast)).toEqual([]);
   });
 
-  it('builds line pairings with ball balances, trimmed name matching, court totals, and capped recent log', () => {
+  it('builds Home/Away ball provider assignments and useBallsDates across single and multiple weeks', () => {
     const schedule = parseSchedulePayload(
-      TEST_SCHEDULE_PAYLOAD,
-      new Date('2026-12-27T20:00:00Z')
-    );
-    const jan3 = schedule.matches[0];
-    const data = buildMatchDayExportData(schedule, jan3, 'Dec 27, 2026');
-
-    expect(data.matches).toHaveLength(1);
-    expect(data.hasAssignedLineup).toBe(true);
-    expect(data.lines).toHaveLength(3);
-    expect(data.lines[0].displayLabel).toBe('Line 1');
-    expect(data.lines[0].women[0].player.name).toBe('Maya Tanaka');
-    expect(data.lines[0].women[0].balls?.onHand).toBe(2);
-    expect(data.lines[0].men[0].player.name).toBe('Daniel Cho');
-    expect(data.lines[0].men[0].balls?.onHand).toBe(2);
-    expect(data.lines[0].courtBallsOnHand).toBe(4);
-    expect(data.lines[0].combinedRating).toBe(7.0);
-
-    // Line 2: Claire Santos (1 ball) + Alex Rivera (2 balls) = 3 balls on court
-    expect(data.lines[1].courtBallsOnHand).toBe(3);
-
-    // Devon Brooks has trailing space in schedule fixture; should still link to Balls entry
-    const devon = data.availableMen.find((m) => m.player.name === 'Devon Brooks');
-    expect(devon).toBeDefined();
-    expect(devon?.balls?.name).toBe('Devon Brooks');
-    expect(devon?.balls?.onHand).toBe(0);
-
-    expect(data.unavailablePlayers.map((p) => p.player.name)).toEqual([
-      'Hannah Park',
-      'Marcus Lee',
-    ]);
-
-    // Balls section summary & match assignment links
-    expect(data.balls.hasBallsData).toBe(true);
-    expect(data.balls.reserveLeft).toBe(12);
-    const mayaBallRow = data.balls.sections[0].rows.find((r) => r.name === 'Maya Tanaka');
-    expect(mayaBallRow?.matchAssignment).toEqual({
-      label: 'Line 1',
-      lineNumber: 1,
-      isTentative: false,
-    });
-    expect(mayaBallRow?.matchAssignments).toEqual([
-      { dateLabel: '3-Jan', label: 'Line 1', lineNumber: 1, isTentative: false },
-    ]);
-
-    // Recent log capped at 5 newest entries (fixture has 9)
-    expect(data.balls.totalLogCount).toBe(9);
-    expect(data.balls.recentLog).toHaveLength(5);
-    expect(data.balls.recentLog[0].notes).toBe('Topped back up');
-  });
-
-  it('builds multi-week export data with per-week ball matchAssignments', () => {
-    const schedule = parseSchedulePayload(
-      TEST_SCHEDULE_PAYLOAD,
+      makeHomeAwaySchedulePayload(),
       new Date('2026-12-27T20:00:00Z')
     );
     const twoWeeks = getUpcomingMatches(schedule, 2);
     const data = buildMatchDayExportData(schedule, twoWeeks, 'Dec 27, 2026');
 
     expect(data.matches).toHaveLength(2);
-    expect(data.matches[0].match.vsTeam).toBe('Team Alpha');
-    expect(data.matches[1].match.vsTeam).toBe('Team Beta');
+    // 3-Jan is Home -> providers assigned
+    expect(data.matches[0].ballPlan.ballPolicy).toBe('home');
+    expect(data.matches[0].lines[0].ballProviderName).toBe('Daniel Cho');
+    expect(data.matches[0].lines[1].ballProviderName).toBe('Alex Rivera');
+    expect(data.matches[0].lines[2].needsBalls).toBe(true);
 
-    // Claire Santos plays Line 2 on 3-Jan and Line 1 on 10-Jan
-    const claireRow = data.balls.sections[0].rows.find((r) => r.name === 'Claire Santos');
-    expect(claireRow?.matchAssignments).toEqual([
-      { dateLabel: '3-Jan', label: 'Line 2', lineNumber: 2, isTentative: false },
-      { dateLabel: '10-Jan', label: 'Line 1', lineNumber: 1, isTentative: false },
-    ]);
-    expect(claireRow?.matchAssignment).toEqual({
-      label: 'Line 2',
-      lineNumber: 2,
-      isTentative: false,
-    });
+    // 10-Jan is Away -> NO providers assigned
+    expect(data.matches[1].ballPlan.ballPolicy).toBe('away');
+    expect(data.matches[1].ballPlan.providers).toEqual([]);
+    expect(data.matches[1].lines.every((l) => l.ballProviderId === null)).toBe(true);
+
+    const danielBallRow = data.balls.sections[1].rows.find((r) => r.name === 'Daniel Cho');
+    expect(danielBallRow?.useBallsDates).toEqual(['3-Jan']);
+    const devon = data.availableMen.find((m) => m.player.name === 'Devon Brooks');
+    expect(devon?.balls?.name).toBe('Devon Brooks');
   });
 
   it('handles tentative lineups, unbucketed assigned players, unassigned matches, and missing Balls sheet', () => {
@@ -180,7 +143,7 @@ describe('matchDayExport', () => {
         ['', '', 'Time', '9:30 AM', '10:30 AM'],
         ['', '', 'Vs Team', 'Team Echo', 'Team Foxtrot'],
         ['', '', '', '', ''],
-        ['Rank', 'Name', 'Location', 'Park D', 'Park E'],
+        ['Rank', 'Name', 'Location', 'Park D (Home)', 'Park E (Away)'],
         ['3.5', 'Maya Tanaka', '', 'Line 1?', ''],
         ['3.0', 'Claire Santos', '', '', '?'],
         ['', '', '', '', ''],
@@ -196,10 +159,8 @@ describe('matchDayExport', () => {
     const feb7Data = buildMatchDayExportData(schedule, schedule.matches[0], 'Dec 27, 2026');
     expect(feb7Data.lines[0].isTentative).toBe(true);
     expect(feb7Data.lines[0].displayLabel).toBe('Line 1?');
-    expect(feb7Data.lines[0].courtBallsOnHand).toBeNull();
     expect(feb7Data.unbucketedAssigned).toHaveLength(1);
     expect(feb7Data.unbucketedAssigned[0].player.name).toBe('Alex Rivera');
-    expect(feb7Data.questionablePlayers).toEqual([]);
     expect(feb7Data.balls.hasBallsSheet).toBe(false);
     expect(feb7Data.balls.hasBallsData).toBe(false);
 
@@ -225,9 +186,9 @@ describe('matchDayExport', () => {
     );
   });
 
-  it('renders a 2x Canvas PNG and triggers download with the expected filename', async () => {
+  it('renders simplified 2x Canvas PNG with TEAM BALLS LEFT, omits activity/reserve clutter, and triggers download', async () => {
     const schedule = parseSchedulePayload(
-      TEST_SCHEDULE_PAYLOAD,
+      makeHomeAwaySchedulePayload(),
       new Date('2026-12-27T20:00:00Z')
     );
     const jan3 = schedule.matches[0];
@@ -257,7 +218,6 @@ describe('matchDayExport', () => {
     });
 
     const createObjectUrlSpy = vi.fn(() => 'blob:mock-match-day-png');
-    const revokeObjectUrlSpy = vi.fn();
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,
       writable: true,
@@ -266,15 +226,18 @@ describe('matchDayExport', () => {
     Object.defineProperty(URL, 'revokeObjectURL', {
       configurable: true,
       writable: true,
-      value: revokeObjectUrlSpy,
+      value: vi.fn(),
     });
 
     const rendered = renderMatchDayCanvas(data);
     expect(rendered.width).toBe(1720);
-    expect(rendered.height).toBeGreaterThan(600);
+    expect(rendered.height).toBeGreaterThan(400);
     expect(fillTextCalls.some((t) => t.includes('Team Alpha'))).toBe(true);
-    expect(fillTextCalls.some((t) => t.includes('BALL DISTRIBUTION'))).toBe(true);
+    expect(fillTextCalls.some((t) => t.includes('Use balls'))).toBe(true);
+    expect(fillTextCalls.some((t) => t === 'TEAM BALLS LEFT')).toBe(true);
     expect(fillTextCalls.some((t) => t.includes('Maya Tanaka'))).toBe(true);
+    expect(fillTextCalls.some((t) => t.includes('RECENT BALL ACTIVITY'))).toBe(false);
+    expect(fillTextCalls.some((t) => t.includes('CAPTAIN RESERVE'))).toBe(false);
 
     const filename = await downloadMatchDayPng(schedule, jan3, 'Dec 27, 2026');
     expect(filename).toBe('match-day-2027-01-03-vs-team-alpha.png');
@@ -283,9 +246,9 @@ describe('matchDayExport', () => {
     expect(capturedDownload).toBe('match-day-2027-01-03-vs-team-alpha.png');
   });
 
-  it('renders multi-week Canvas PNG with both opponents and taller height', () => {
+  it('renders multi-week Home & Away Canvas PNG with Away do-not-use-balls notice and taller height', () => {
     const schedule = parseSchedulePayload(
-      TEST_SCHEDULE_PAYLOAD,
+      makeHomeAwaySchedulePayload(),
       new Date('2026-12-27T20:00:00Z')
     );
     const oneWeekData = buildMatchDayExportData(schedule, [schedule.matches[0]], 'Dec 27, 2026');
@@ -317,7 +280,9 @@ describe('matchDayExport', () => {
     expect(multiCanvas.height).toBeGreaterThan(singleCanvas.height);
     expect(calls2.some((t) => t.includes('Team Alpha'))).toBe(true);
     expect(calls2.some((t) => t.includes('Team Beta'))).toBe(true);
-    expect(calls2.some((t) => t === 'Playing')).toBe(true);
-    expect(calls2.some((t) => t.includes('3-Jan L2, 10-Jan L1'))).toBe(true);
+    expect(calls2.some((t) => t.includes('do not use our balls'))).toBe(true);
+    expect(calls2.some((t) => t === 'TEAM BALLS LEFT')).toBe(true);
+    expect(calls2.some((t) => t.includes('RECENT BALL ACTIVITY'))).toBe(false);
+    expect(calls2.some((t) => t.includes('CAPTAIN RESERVE'))).toBe(false);
   });
 });

@@ -1,15 +1,13 @@
 import type {
-  BallActionType,
-  BallStockStatus,
   MatchColumn,
   ParsedSchedule,
-  PlayerBallBalance,
   PlayerGroup,
 } from '../types/schedule';
 import { formatRating } from './mixedDoubles';
 import {
   buildMatchDayExportData,
   buildMatchDayFilename,
+  type MatchDayBallSection,
   type MatchDayExportData,
   type MatchDayPlayerWithBalls,
   type MatchDaySingleMatchData,
@@ -112,40 +110,6 @@ function getLinePalette(
   }
 }
 
-function getStockColors(status: BallStockStatus): {
-  bg: string;
-  border: string;
-  text: string;
-} {
-  switch (status) {
-    case 'stocked':
-      return { bg: '#ecfdf5', border: '#a7f3d0', text: '#047857' };
-    case 'low':
-      return { bg: '#fffbeb', border: '#fde68a', text: '#92400e' };
-    case 'out':
-      return { bg: '#fef2f2', border: '#fecaca', text: '#b91c1c' };
-    default:
-      return { bg: '#f5f5f4', border: '#e7e5e4', text: '#57534e' };
-  }
-}
-
-function getActionColors(action: BallActionType): {
-  bg: string;
-  border: string;
-  text: string;
-} {
-  switch (action) {
-    case 'issued':
-      return { bg: '#f0f9ff', border: '#bae6fd', text: '#075985' };
-    case 'refill':
-      return { bg: '#ecfdf5', border: '#a7f3d0', text: '#047857' };
-    case 'used':
-      return { bg: '#fffbeb', border: '#fde68a', text: '#92400e' };
-    default:
-      return { bg: '#f5f5f4', border: '#e7e5e4', text: '#44403c' };
-  }
-}
-
 function getSectionColors(group: PlayerGroup): { bg: string; text: string } {
   switch (group) {
     case 'women':
@@ -157,12 +121,14 @@ function getSectionColors(group: PlayerGroup): { bg: string; text: string } {
   }
 }
 
-function font(size: number, weight: 400 | 500 | 600 | 700 | 800 = 400): string {
-  return `${weight} ${size}px ${FONT_FAMILY}`;
+function getCountTextColor(onHand: number, targetPerPlayer: number): string {
+  if (onHand >= targetPerPlayer) return '#047857';
+  if (onHand > 0) return '#92400e';
+  return '#a8a29e';
 }
 
-function abbreviateLineLabel(label: string): string {
-  return label.replace(/\bline\s*/i, 'L').replace(/\s+/g, '');
+function font(size: number, weight: 400 | 500 | 600 | 700 | 800 = 400): string {
+  return `${weight} ${size}px ${FONT_FAMILY}`;
 }
 
 function traceRoundedRect(
@@ -307,18 +273,9 @@ function wrapTextLines(
   return lines;
 }
 
-function formatCompactBallText(balls: PlayerBallBalance | null): string {
-  const count = balls?.onHand ?? 0;
-  return `${count} ${count === 1 ? 'ball' : 'balls'}`;
-}
-
-function formatMemberWithBalls(
-  entry: MatchDayPlayerWithBalls,
-  hasBallsData: boolean
-): string {
+function formatMemberNameRank(entry: MatchDayPlayerWithBalls): string {
   const rankPart = entry.player.rank ? ` (${entry.player.rank})` : '';
-  const ballPart = hasBallsData ? ` [${entry.balls?.onHand ?? 0}]` : '';
-  return `${entry.player.name}${rankPart}${ballPart}`;
+  return `${entry.player.name}${rankPart}`;
 }
 
 function drawHighlightedTextSegment(
@@ -357,7 +314,7 @@ function renderPlayerCourtSide(
   maxWidth: number,
   members: MatchDayPlayerWithBalls[],
   missingLabel: string,
-  hasBallsData: boolean,
+  isProvider: boolean,
   draw: boolean
 ): void {
   if (members.length === 0) {
@@ -372,17 +329,17 @@ function renderPlayerCourtSide(
   }
 
   const first = members[0];
-  const ballBadgeText = hasBallsData ? formatCompactBallText(first.balls) : '';
-  const ballBadgeW = hasBallsData
-    ? measurePillWidth(ctx, ballBadgeText, { fontSpec: font(9, 700), padX: 6 })
+  const badgeText = 'Use balls';
+  const badgeW = isProvider
+    ? measurePillWidth(ctx, badgeText, { fontSpec: font(9, 700), padX: 6 })
     : 0;
-  const gapAfterName = hasBallsData ? 6 : 0;
+  const gapAfterName = isProvider ? 6 : 0;
   const nameText =
     members.length > 1
       ? members.map((m) => `${m.player.name}${m.player.rank ? ` (${m.player.rank})` : ''}`).join(', ')
       : `${first.player.name}${first.player.rank ? ` (${first.player.rank})` : ''}`;
 
-  const availNameW = Math.max(40, maxWidth - ballBadgeW - gapAfterName);
+  const availNameW = Math.max(40, maxWidth - badgeW - gapAfterName);
   ctx.font = font(12, 600);
   const clipped = truncateText(ctx, nameText, availNameW);
   const actualNameW = Math.ceil(ctx.measureText(clipped).width);
@@ -393,15 +350,15 @@ function renderPlayerCourtSide(
     ctx.textBaseline = 'middle';
     ctx.fillText(clipped, x, centerY);
 
-    if (hasBallsData) {
-      const colors = getStockColors(first.balls?.status ?? 'not_issued');
-      drawPill(ctx, x + actualNameW + gapAfterName, centerY - 8.5, ballBadgeText, {
-        bg: colors.bg,
-        borderColor: colors.border,
-        textColor: colors.text,
+    if (isProvider) {
+      drawPill(ctx, x + actualNameW + gapAfterName, centerY - 8.5, badgeText, {
+        bg: '#ecfccb',
+        borderColor: '#a3e635',
+        textColor: '#365314',
         fontSpec: font(9, 700),
         padX: 6,
         height: 17,
+        radius: 4,
         draw: true,
       });
     }
@@ -413,10 +370,11 @@ function renderMatchCard(
   matchData: MatchDaySingleMatchData,
   cardTop: number,
   limitLabel: string,
-  hasBallsData: boolean,
   draw: boolean
 ): number {
-  const { match } = matchData;
+  const { match, ballPlan } = matchData;
+  const isHome = !match.isBye && match.venueType === 'home';
+  const isAway = !match.isBye && match.venueType === 'away';
   const cardX = OUTER_PAD;
   const cardW = CONTENT_WIDTH;
   const innerPad = 14;
@@ -427,7 +385,33 @@ function renderMatchCard(
     ? matchData.assignedHasErrors
     : matchData.maxLegalLines < matchData.requiredLines;
 
-  let bodyH = 0;
+  // Ball notice banner measurement
+  const showHomeBar =
+    isHome &&
+    (ballPlan.providers.length > 0 || ballPlan.courtsNeedingBalls.length > 0);
+  const homeBarParts: string[] = [];
+  if (ballPlan.providers.length > 0) {
+    homeBarParts.push(
+      ballPlan.providers.map((p) => `${p.lineLabel}: ${p.playerName}`).join(' · ')
+    );
+  }
+  if (ballPlan.courtsNeedingBalls.length > 0) {
+    homeBarParts.push(
+      ballPlan.courtsNeedingBalls.map((l) => `${l}: Needs balls`).join(' · ')
+    );
+  }
+  const homeBarText = homeBarParts.join(' · ');
+  ctx.font = font(10.5, 600);
+  const homeBarLines = showHomeBar
+    ? wrapTextLines(ctx, `Use balls: ${homeBarText}`, innerW - 22)
+    : [];
+  const ballBannerH = isAway
+    ? 28
+    : showHomeBar
+      ? Math.max(28, homeBarLines.length * 15 + 12)
+      : 0;
+
+  let bodyH = ballBannerH > 0 ? ballBannerH + 10 : 0;
   const hasAnyAssigned =
     matchData.lines.length > 0 || matchData.unbucketedAssigned.length > 0;
   const showFooterSubs =
@@ -437,14 +421,14 @@ function renderMatchCard(
       matchData.availableOther.length > 0);
   const subsText = showFooterSubs
     ? [...matchData.availableWomen, ...matchData.availableMen, ...matchData.availableOther]
-        .map((m) => formatMemberWithBalls(m, hasBallsData))
+        .map(formatMemberNameRank)
         .join(', ')
     : '';
   const questionableText = matchData.questionablePlayers
-    .map((m) => formatMemberWithBalls(m, hasBallsData))
+    .map(formatMemberNameRank)
     .join(', ');
   const unavailableText = matchData.unavailablePlayers
-    .map((m) => formatMemberWithBalls(m, hasBallsData))
+    .map(formatMemberNameRank)
     .join(', ');
 
   const wrapFooterLines = (label: string, text: string): string[] => {
@@ -584,16 +568,42 @@ function renderMatchCard(
         ) + 6;
     }
     if (match.hasScheduleChange) {
-      drawPill(ctx, bx, cardTop + 12, 'Schedule Change', {
-        bg: '#fef08a',
-        borderColor: '#facc15',
-        textColor: '#78350f',
-        fontSpec: font(9.5, 700),
-        padX: 7,
-        height: 18,
-        radius: 4,
-        draw: true,
-      });
+      bx +=
+        drawPill(ctx, bx, cardTop + 12, 'Schedule Change', {
+          bg: '#fef08a',
+          borderColor: '#facc15',
+          textColor: '#78350f',
+          fontSpec: font(9.5, 700),
+          padX: 7,
+          height: 18,
+          radius: 4,
+          draw: true,
+        }) + 6;
+    }
+    if (isHome) {
+      bx +=
+        drawPill(ctx, bx, cardTop + 12, 'HOME · OUR BALLS', {
+          bg: '#ecfdf5',
+          borderColor: '#a7f3d0',
+          textColor: '#065f46',
+          fontSpec: font(9, 700),
+          padX: 7,
+          height: 18,
+          radius: 4,
+          draw: true,
+        }) + 6;
+    } else if (isAway) {
+      bx +=
+        drawPill(ctx, bx, cardTop + 12, 'AWAY · OPP BALLS', {
+          bg: '#f1f5f9',
+          borderColor: '#cbd5e1',
+          textColor: '#334155',
+          fontSpec: font(9, 700),
+          padX: 7,
+          height: 18,
+          radius: 4,
+          draw: true,
+        }) + 6;
     }
 
     const oppLabel = match.isBye
@@ -602,7 +612,7 @@ function renderMatchCard(
         ? `vs ${match.vsTeam}`
         : 'Opponent TBD';
     ctx.font = font(14, 700);
-    const maxOppW = Math.max(120, cardX + cardW - innerPad - bx - 12);
+    const maxOppW = Math.max(100, cardX + cardW - innerPad - bx - 12);
     const oppClipped = truncateText(ctx, oppLabel, maxOppW);
     const oppW = Math.ceil(ctx.measureText(oppClipped).width);
     const oppChanged = !match.isBye && match.changedFields.includes('Opponent');
@@ -694,6 +704,46 @@ function renderMatchCard(
 
   let cy = cardTop + bannerH + innerPad;
 
+  // Ball usage notice strip
+  if (isAway) {
+    if (draw) {
+      drawRoundedRect(ctx, innerX, cy, innerW, ballBannerH, 6, {
+        fill: '#f8fafc',
+        stroke: '#cbd5e1',
+        lineWidth: 1,
+      });
+      ctx.font = font(10.5, 700);
+      ctx.fillStyle = '#334155';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        'Away game — opponent provides balls (do not use our balls)',
+        innerX + 11,
+        cy + ballBannerH / 2
+      );
+    }
+    cy += ballBannerH + 10;
+  } else if (showHomeBar) {
+    const onlyNeeded =
+      ballPlan.providers.length === 0 && ballPlan.courtsNeedingBalls.length > 0;
+    if (draw) {
+      drawRoundedRect(ctx, innerX, cy, innerW, ballBannerH, 6, {
+        fill: onlyNeeded ? '#fffbeb' : '#f7fee7',
+        stroke: onlyNeeded ? '#fde68a' : '#bef264',
+        lineWidth: 1,
+      });
+      ctx.font = font(10.5, 600);
+      ctx.fillStyle = onlyNeeded ? '#78350f' : '#1a2e05';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const startY = cy + (ballBannerH - homeBarLines.length * 15) / 2 + 1;
+      homeBarLines.forEach((line, idx) => {
+        ctx.fillText(line, innerX + 11, startY + idx * 15);
+      });
+    }
+    cy += ballBannerH + 10;
+  }
+
   if (hasAnyAssigned) {
     if (matchData.lines.length > 0) {
       if (draw) {
@@ -704,11 +754,7 @@ function renderMatchCard(
         ctx.fillText(`ASSIGNED LINEUP (≤ ${limitLabel})`, innerX, cy);
 
         ctx.textAlign = 'right';
-        ctx.fillText(
-          hasBallsData ? 'RATING  ·  COURT BALLS' : 'RATING',
-          innerX + innerW,
-          cy
-        );
+        ctx.fillText('RATING', innerX + innerW, cy);
       }
       cy += 18;
 
@@ -734,10 +780,20 @@ function renderMatchCard(
           });
         }
 
-        const rightColW = hasBallsData ? 148 : 88;
+        const rightColW = isHome && line.needsBalls ? 148 : 88;
         const playersX = innerX + 86;
         const playersW = innerW - 86 - rightColW - 10;
         const sideW = Math.floor((playersW - 22) / 2);
+        const womanIsProvider = Boolean(
+          isHome &&
+            line.ballProviderId &&
+            line.women.some((m) => m.player.id === line.ballProviderId)
+        );
+        const manIsProvider = Boolean(
+          isHome &&
+            line.ballProviderId &&
+            line.men.some((m) => m.player.id === line.ballProviderId)
+        );
 
         renderPlayerCourtSide(
           ctx,
@@ -746,7 +802,7 @@ function renderMatchCard(
           sideW,
           line.women,
           'Missing W',
-          hasBallsData,
+          womanIsProvider,
           draw
         );
 
@@ -765,7 +821,7 @@ function renderMatchCard(
           sideW,
           line.men,
           'Missing M',
-          hasBallsData,
+          manIsProvider,
           draw
         );
 
@@ -775,20 +831,21 @@ function renderMatchCard(
             : line.combinedRating !== null
               ? formatRating(line.combinedRating)
               : '';
-          if (hasBallsData && line.courtBallsOnHand !== null) {
-            const courtPillText = `${line.courtBallsOnHand} ${line.courtBallsOnHand === 1 ? 'ball' : 'balls'}`;
-            const courtPillW = measurePillWidth(ctx, courtPillText, {
-              fontSpec: font(9.5, 700),
-              padX: 7,
+          if (isHome && line.needsBalls) {
+            const needText = 'Needs balls';
+            const needW = measurePillWidth(ctx, needText, {
+              fontSpec: font(9, 700),
+              padX: 6,
             });
-            const pillX = innerX + innerW - 10 - courtPillW;
-            drawPill(ctx, pillX, cy + 10.5, courtPillText, {
-              bg: '#ffffff',
-              borderColor: '#d6d3d1',
-              textColor: '#44403c',
-              fontSpec: font(9.5, 700),
-              padX: 7,
-              height: 19,
+            const pillX = innerX + innerW - 10 - needW;
+            drawPill(ctx, pillX, cy + 11.5, needText, {
+              bg: '#fef3c7',
+              borderColor: '#fcd34d',
+              textColor: '#78350f',
+              fontSpec: font(9, 700),
+              padX: 6,
+              height: 17,
+              radius: 4,
               draw: true,
             });
             ctx.font = font(line.isValid ? 12 : 9.5, 700);
@@ -796,7 +853,7 @@ function renderMatchCard(
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillText(
-              truncateText(ctx, ratingText, rightColW - courtPillW - 14),
+              truncateText(ctx, ratingText, rightColW - needW - 14),
               pillX - 8,
               cy + rowH / 2
             );
@@ -841,24 +898,10 @@ function renderMatchCard(
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.fillText(
-            `${entry.player.name}${entry.player.rank ? ` (${entry.player.rank})` : ''}`,
+            formatMemberNameRank({ player: entry.player, balls: entry.balls }),
             innerX + 18 + pillW,
             cy + rowH / 2
           );
-          if (hasBallsData) {
-            const colors = getStockColors(entry.balls?.status ?? 'not_issued');
-            const ballText = formatCompactBallText(entry.balls);
-            const bw = measurePillWidth(ctx, ballText, { fontSpec: font(9, 700), padX: 6 });
-            drawPill(ctx, innerX + innerW - 10 - bw, cy + 6.5, ballText, {
-              bg: colors.bg,
-              borderColor: colors.border,
-              textColor: colors.text,
-              fontSpec: font(9, 700),
-              padX: 6,
-              height: 17,
-              draw: true,
-            });
-          }
         }
         cy += rowH + (idx < matchData.unbucketedAssigned.length - 1 ? 6 : 0);
       });
@@ -946,29 +989,13 @@ function renderMatchCard(
               ctx.textAlign = 'left';
               ctx.fillText(entry.player.rank || '—', gx + 10, ry);
 
-              const rightBallW = hasBallsData ? 62 : 0;
               ctx.font = font(11, 500);
               ctx.fillStyle = '#1c1917';
               ctx.fillText(
-                truncateText(ctx, entry.player.name, colW - 50 - rightBallW),
+                truncateText(ctx, entry.player.name, colW - 50),
                 gx + 40,
                 ry
               );
-
-              if (hasBallsData) {
-                const bt = formatCompactBallText(entry.balls);
-                const colors = getStockColors(entry.balls?.status ?? 'not_issued');
-                const bw = measurePillWidth(ctx, bt, { fontSpec: font(8.5, 700), padX: 5 });
-                drawPill(ctx, gx + colW - 8 - bw, ry - 7.5, bt, {
-                  bg: colors.bg,
-                  borderColor: colors.border,
-                  textColor: colors.text,
-                  fontSpec: font(8.5, 700),
-                  padX: 5,
-                  height: 15,
-                  draw: true,
-                });
-              }
             });
           }
         }
@@ -1021,6 +1048,115 @@ function renderMatchCard(
   return cardH;
 }
 
+function renderBallsLeftSectionCard(
+  ctx: CanvasRenderingContext2D,
+  section: MatchDayBallSection,
+  x: number,
+  top: number,
+  w: number,
+  targetPerPlayer: number,
+  isMultiWeek: boolean,
+  draw: boolean
+): number {
+  const headerH = 26;
+  const rowH = 28;
+  const cardH = headerH + Math.max(1, section.rows.length) * rowH;
+
+  if (draw) {
+    drawRoundedRect(ctx, x, top, w, cardH, 10, {
+      fill: '#ffffff',
+      stroke: '#e7e5e4',
+      lineWidth: 1,
+    });
+    ctx.save();
+    traceRoundedRect(ctx, x + 0.5, top + 0.5, w - 1, cardH - 1, 9.5);
+    ctx.clip();
+
+    const secColors = getSectionColors(section.group);
+    ctx.fillStyle = secColors.bg;
+    ctx.fillRect(x, top, w, headerH);
+    ctx.font = font(9.5, 700);
+    ctx.fillStyle = secColors.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(section.label.toUpperCase(), x + 12, top + headerH / 2);
+
+    ctx.textAlign = 'right';
+    ctx.fillText('BALLS LEFT', x + w - 12, top + headerH / 2);
+
+    ctx.strokeStyle = '#e7e5e4';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, top + headerH);
+    ctx.lineTo(x + w, top + headerH);
+    ctx.stroke();
+
+    let ryTop = top + headerH;
+    section.rows.forEach((row, idx) => {
+      const midY = ryTop + rowH / 2;
+
+      ctx.font = font(9.5, 600);
+      ctx.fillStyle = '#a8a29e';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(row.rank || '—', x + 12, midY);
+
+      const useText =
+        row.useBallsDates.length > 0
+          ? isMultiWeek
+            ? `Use (${row.useBallsDates.join(', ')})`
+            : 'Use'
+          : '';
+      const useW = useText
+        ? measurePillWidth(ctx, useText, { fontSpec: font(8.5, 700), padX: 5 })
+        : 0;
+
+      const countReservedW = 46;
+      const nameX = x + 42;
+      const maxNameW = Math.max(
+        60,
+        w - 42 - countReservedW - (useText ? useW + 8 : 0) - 10
+      );
+      ctx.font = font(11.5, 500);
+      ctx.fillStyle = '#1c1917';
+      const clippedName = truncateText(ctx, row.name, maxNameW);
+      ctx.fillText(clippedName, nameX, midY);
+      const actualNameW = Math.ceil(ctx.measureText(clippedName).width);
+
+      if (useText) {
+        drawPill(ctx, nameX + actualNameW + 7, midY - 7.5, useText, {
+          bg: '#ecfccb',
+          borderColor: '#a3e635',
+          textColor: '#365314',
+          fontSpec: font(8.5, 700),
+          padX: 5,
+          height: 15,
+          radius: 4,
+          draw: true,
+        });
+      }
+
+      ctx.font = font(12.5, 800);
+      ctx.fillStyle = getCountTextColor(row.onHand, targetPerPlayer);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(row.onHand), x + w - 12, midY);
+
+      if (idx < section.rows.length - 1) {
+        ctx.strokeStyle = '#f5f5f4';
+        ctx.beginPath();
+        ctx.moveTo(x, ryTop + rowH);
+        ctx.lineTo(x + w, ryTop + rowH);
+        ctx.stroke();
+      }
+      ryTop += rowH;
+    });
+
+    ctx.restore();
+  }
+
+  return cardH;
+}
+
 function renderLayout(
   ctx: CanvasRenderingContext2D,
   data: MatchDayExportData,
@@ -1035,6 +1171,7 @@ function renderLayout(
   let y = OUTER_PAD;
   const { balls } = data;
   const limitLabel = formatRating(data.maxCombinedRating);
+  const isMultiWeek = data.matches.length > 1;
 
   // 1. Header
   const rightMetaText = `Generated ${data.generatedDateLabel}`;
@@ -1092,29 +1229,29 @@ function renderLayout(
 
   // 2. Match & Lineup Cards (chronological)
   data.matches.forEach((matchData, idx) => {
-    const cardH = renderMatchCard(ctx, matchData, y, limitLabel, balls.hasBallsData, draw);
+    const cardH = renderMatchCard(ctx, matchData, y, limitLabel, draw);
     y += cardH + (idx < data.matches.length - 1 ? 14 : 22);
   });
 
-  // 3. Ball Distribution Section
+  // 3. Simplified Team Balls Left Section
   if (draw) {
     ctx.font = font(12, 800);
     ctx.fillStyle = '#1c1917';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('BALL DISTRIBUTION', OUTER_PAD, y);
+    ctx.fillText('TEAM BALLS LEFT', OUTER_PAD, y);
 
     if (balls.hasBallsData) {
-      ctx.font = font(10.5, 600);
-      ctx.fillStyle = '#57534e';
+      ctx.font = font(11, 700);
+      ctx.fillStyle = '#44403c';
       ctx.textAlign = 'right';
-      ctx.fillText(`Target: ${balls.targetPerPlayer} / player`, OUTER_PAD + CONTENT_WIDTH, y + 1);
+      ctx.fillText(`Total: ${balls.totalOnHand} left`, OUTER_PAD + CONTENT_WIDTH, y + 1);
     }
   }
   y += 22;
 
   if (!balls.hasBallsData) {
-    const emptyH = 48;
+    const emptyH = 44;
     if (draw) {
       drawRoundedRect(ctx, OUTER_PAD, y, CONTENT_WIDTH, emptyH, 10, {
         fill: '#fafaf9',
@@ -1127,441 +1264,64 @@ function renderLayout(
       ctx.textBaseline = 'middle';
       ctx.fillText(
         balls.hasBallsSheet
-          ? 'No ball distribution entries recorded yet.'
+          ? 'No ball counts recorded yet.'
           : 'Balls tab is not synced yet.',
         OUTER_PAD + 16,
         y + emptyH / 2
       );
     }
-    y += emptyH + OUTER_PAD;
-    return y;
+    return y + emptyH + OUTER_PAD;
   }
 
-  // KPI Summary Strip
-  const kpiCards: {
-    label: string;
-    value: string;
-    sub: string;
-    amber?: boolean;
-  }[] = [
-    {
-      label: 'HOLDING BALLS',
-      value: `${balls.holdingCount} of ${balls.totalPlayers}`,
-      sub: `${balls.totalOnHand} ${balls.totalOnHand === 1 ? 'ball' : 'balls'} on hand`,
-    },
-    {
-      label: 'NEEDS REFILL',
-      value: `${balls.needsRefillCount}`,
-      sub: `Target ${balls.targetPerPlayer} / player`,
-      amber: balls.needsRefillCount > 0,
-    },
-    {
-      label: 'DISTRIBUTED',
-      value: `${balls.totalDistributed}`,
-      sub: 'total balls',
-    },
-    {
-      label: 'USED',
-      value: `${balls.totalUsed}`,
-      sub: 'total balls',
-    },
-  ];
-  if (balls.startingStock !== null && balls.reserveLeft !== null) {
-    kpiCards.push({
-      label: 'CAPTAIN RESERVE',
-      value: `${balls.reserveLeft} / ${balls.startingStock}`,
-      sub: 'left to issue',
-    });
-  }
-
-  const kpiGap = 8;
-  const kpiW = (CONTENT_WIDTH - kpiGap * (kpiCards.length - 1)) / kpiCards.length;
-  const kpiH = 60;
-  if (draw) {
-    kpiCards.forEach((card, idx) => {
-      const kx = OUTER_PAD + idx * (kpiW + kpiGap);
-      drawRoundedRect(ctx, kx, y, kpiW, kpiH, 8, {
-        fill: card.amber ? '#fffbeb' : '#ffffff',
-        stroke: card.amber ? '#fde68a' : '#e7e5e4',
-        lineWidth: 1,
-      });
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.font = font(9, 700);
-      ctx.fillStyle = card.amber ? '#92400e' : '#78716c';
-      ctx.fillText(card.label, kx + 11, y + 9);
-
-      ctx.font = font(17, 800);
-      ctx.fillStyle = card.amber ? '#78350f' : '#1c1917';
-      ctx.fillText(card.value, kx + 11, y + 23);
-
-      ctx.font = font(9.5, 500);
-      ctx.fillStyle = '#78716c';
-      ctx.fillText(card.sub, kx + 11, y + 43);
-    });
-  }
-  y += kpiH + 12;
-
-  // Player Ball Balances Table
-  const isMultiWeek = data.matches.length > 1;
-  const showMatchCol = data.matches.some(
-    (m) => m.hasAssignedLineup || m.unbucketedAssigned.length > 0
-  );
-  const colRankW = showMatchCol ? 50 : 54;
-  const colMatchW = showMatchCol ? (isMultiWeek ? 156 : 94) : 0;
-  const colNameW = showMatchCol ? (isMultiWeek ? 190 : 252) : 342;
-  const colDistW = 66;
-  const colUsedW = 60;
-  const colOnHandW = 76;
-  const colStatusW =
-    CONTENT_WIDTH - (colRankW + colNameW + colMatchW + colDistW + colUsedW + colOnHandW);
-
-  const cxRank = OUTER_PAD;
-  const cxName = cxRank + colRankW;
-  const cxMatch = cxName + colNameW;
-  const cxDist = cxMatch + colMatchW;
-  const cxUsed = cxDist + colDistW;
-  const cxOnHand = cxUsed + colUsedW;
-  const cxStatus = cxOnHand + colOnHandW;
-
-  const headerH = 28;
-  const sectionH = 22;
-  const rowH = 28;
-  const footerHRow = 28;
-  const totalSectionRows = balls.sections.reduce((acc, s) => acc + 1 + s.rows.length, 0);
-  const tableH =
-    headerH +
-    balls.sections.length * sectionH +
-    (totalSectionRows - balls.sections.length) * rowH +
-    footerHRow;
-
-  const tableTop = y;
-  if (draw) {
-    drawRoundedRect(ctx, OUTER_PAD, tableTop, CONTENT_WIDTH, tableH, 10, {
-      fill: '#ffffff',
-      stroke: '#e7e5e4',
-      lineWidth: 1,
-    });
-    ctx.save();
-    traceRoundedRect(ctx, OUTER_PAD + 0.5, tableTop + 0.5, CONTENT_WIDTH - 1, tableH - 1, 9.5);
-    ctx.clip();
-
-    // Header row
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(OUTER_PAD, tableTop, CONTENT_WIDTH, headerH);
-    ctx.font = font(10.5, 700);
-    ctx.fillStyle = '#57534e';
-    ctx.textBaseline = 'middle';
-    const hy = tableTop + headerH / 2;
-
-    ctx.textAlign = 'center';
-    ctx.fillText('Rank', cxRank + colRankW / 2, hy);
-    ctx.textAlign = 'left';
-    ctx.fillText('Name', cxName + 8, hy);
-    if (showMatchCol) {
-      ctx.textAlign = 'center';
-      ctx.fillText(isMultiWeek ? 'Playing' : 'Match', cxMatch + colMatchW / 2, hy);
-    }
-    ctx.textAlign = 'center';
-    ctx.fillText('Dist.', cxDist + colDistW / 2, hy);
-    ctx.fillText('Used', cxUsed + colUsedW / 2, hy);
-    ctx.fillText('On Hand', cxOnHand + colOnHandW / 2, hy);
-    ctx.textAlign = 'right';
-    ctx.fillText('Status', cxStatus + colStatusW - 12, hy);
-
-    ctx.strokeStyle = '#e7e5e4';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(OUTER_PAD, tableTop + headerH);
-    ctx.lineTo(OUTER_PAD + CONTENT_WIDTH, tableTop + headerH);
-    ctx.stroke();
-
-    let ty = tableTop + headerH;
-    for (const section of balls.sections) {
-      const secColors = getSectionColors(section.group);
-      ctx.fillStyle = secColors.bg;
-      ctx.fillRect(OUTER_PAD, ty, CONTENT_WIDTH, sectionH);
-      ctx.font = font(9.5, 700);
-      ctx.fillStyle = secColors.text;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(section.label.toUpperCase(), OUTER_PAD + 12, ty + sectionH / 2);
-
-      ctx.strokeStyle = '#e7e5e4';
-      ctx.beginPath();
-      ctx.moveTo(OUTER_PAD, ty + sectionH);
-      ctx.lineTo(OUTER_PAD + CONTENT_WIDTH, ty + sectionH);
-      ctx.stroke();
-      ty += sectionH;
-
-      section.rows.forEach((row) => {
-        const ry = ty + rowH / 2;
-        ctx.textBaseline = 'middle';
-
-        ctx.font = font(10.5, 600);
-        ctx.fillStyle = '#57534e';
-        ctx.textAlign = 'center';
-        ctx.fillText(row.rank || '—', cxRank + colRankW / 2, ry);
-
-        ctx.font = font(11, 500);
-        ctx.fillStyle = '#1c1917';
-        ctx.textAlign = 'left';
-        ctx.fillText(truncateText(ctx, row.name, colNameW - 14), cxName + 8, ry);
-
-        if (showMatchCol) {
-          if (isMultiWeek) {
-            if (row.matchAssignments.length > 0) {
-              const summaryText = row.matchAssignments
-                .map((a) => `${a.dateLabel} ${abbreviateLineLabel(a.label)}`)
-                .join(', ');
-              ctx.font = font(9.5, 600);
-              ctx.fillStyle = '#44403c';
-              ctx.textAlign = 'center';
-              ctx.fillText(
-                truncateText(ctx, summaryText, colMatchW - 12),
-                cxMatch + colMatchW / 2,
-                ry
-              );
-            } else {
-              ctx.font = font(10.5, 400);
-              ctx.fillStyle = '#d6d3d1';
-              ctx.textAlign = 'center';
-              ctx.fillText('—', cxMatch + colMatchW / 2, ry);
-            }
-          } else if (row.matchAssignment) {
-            const mp = getLinePalette(
-              row.matchAssignment.lineNumber,
-              row.matchAssignment.isTentative,
-              true
-            );
-            const mw = measurePillWidth(ctx, row.matchAssignment.label, {
-              fontSpec: font(9, 700),
-              padX: 7,
-            });
-            drawPill(
-              ctx,
-              cxMatch + (colMatchW - mw) / 2,
-              ry - 8.5,
-              row.matchAssignment.label,
-              {
-                bg: mp.pillBg,
-                textColor: mp.pillText,
-                borderColor: mp.pillBorder,
-                dash: row.matchAssignment.isTentative ? [3, 2] : undefined,
-                fontSpec: font(9, 700),
-                padX: 7,
-                height: 17,
-                radius: 4,
-                draw: true,
-              }
-            );
-          } else {
-            ctx.font = font(10.5, 400);
-            ctx.fillStyle = '#d6d3d1';
-            ctx.textAlign = 'center';
-            ctx.fillText('—', cxMatch + colMatchW / 2, ry);
-          }
-        }
-
-        ctx.font = font(11, 500);
-        ctx.fillStyle = '#44403c';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(row.distributed), cxDist + colDistW / 2, ry);
-        ctx.fillText(String(row.used), cxUsed + colUsedW / 2, ry);
-
-        ctx.font = font(11, 700);
-        ctx.fillStyle = '#1c1917';
-        ctx.fillText(String(row.onHand), cxOnHand + colOnHandW / 2, ry);
-
-        const stColors = getStockColors(row.status);
-        const stW = measurePillWidth(ctx, row.statusLabel, {
-          fontSpec: font(9.5, 700),
-          padX: 8,
-        });
-        drawPill(ctx, cxStatus + colStatusW - 12 - stW, ry - 9, row.statusLabel, {
-          bg: stColors.bg,
-          borderColor: stColors.border,
-          textColor: stColors.text,
-          fontSpec: font(9.5, 700),
-          padX: 8,
-          height: 18,
-          draw: true,
-        });
-
-        ctx.strokeStyle = '#f5f5f4';
-        ctx.beginPath();
-        ctx.moveTo(OUTER_PAD, ty + rowH);
-        ctx.lineTo(OUTER_PAD + CONTENT_WIDTH, ty + rowH);
-        ctx.stroke();
-        ty += rowH;
-      });
-    }
-
-    // Total footer row
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(OUTER_PAD, ty, CONTENT_WIDTH, footerHRow);
-    ctx.strokeStyle = '#d6d3d1';
-    ctx.beginPath();
-    ctx.moveTo(OUTER_PAD, ty);
-    ctx.lineTo(OUTER_PAD + CONTENT_WIDTH, ty);
-    ctx.stroke();
-
-    const fty = ty + footerHRow / 2;
-    ctx.textBaseline = 'middle';
-    ctx.font = font(10.5, 700);
-    ctx.fillStyle = '#1c1917';
-    ctx.textAlign = 'center';
-    ctx.fillText('—', cxRank + colRankW / 2, fty);
-    ctx.textAlign = 'left';
-    ctx.fillText(
-      `Total (${balls.totalPlayers} ${balls.totalPlayers === 1 ? 'player' : 'players'})`,
-      cxName + 8,
-      fty
+  if (balls.sections.length >= 2) {
+    const colGap = 12;
+    const colW = Math.floor((CONTENT_WIDTH - colGap) / 2);
+    const leftH = renderBallsLeftSectionCard(
+      ctx,
+      balls.sections[0],
+      OUTER_PAD,
+      y,
+      colW,
+      balls.targetPerPlayer,
+      isMultiWeek,
+      draw
     );
-    ctx.textAlign = 'center';
-    ctx.fillText(String(balls.totalDistributed), cxDist + colDistW / 2, fty);
-    ctx.fillText(String(balls.totalUsed), cxUsed + colUsedW / 2, fty);
-    ctx.fillText(String(balls.totalOnHand), cxOnHand + colOnHandW / 2, fty);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#57534e';
-    ctx.font = font(10, 600);
-    ctx.fillText(`${balls.holdingCount} holding`, cxStatus + colStatusW - 12, fty);
+    const rightH = renderBallsLeftSectionCard(
+      ctx,
+      balls.sections[1],
+      OUTER_PAD + colW + colGap,
+      y,
+      CONTENT_WIDTH - colW - colGap,
+      balls.targetPerPlayer,
+      isMultiWeek,
+      draw
+    );
+    y += Math.max(leftH, rightH);
 
-    ctx.restore();
-  }
-
-  y = tableTop + tableH;
-
-  // 4. Recent Ball Activity (up to 5 newest entries)
-  if (balls.recentLog.length > 0) {
-    y += 18;
-    const logSubtitle =
-      balls.totalLogCount > balls.recentLog.length
-        ? `Latest ${balls.recentLog.length} of ${balls.totalLogCount}`
-        : 'Newest first';
-    if (draw) {
-      ctx.font = font(10.5, 800);
-      ctx.fillStyle = '#1c1917';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(`RECENT BALL ACTIVITY (${balls.totalLogCount})`, OUTER_PAD, y);
-
-      ctx.font = font(9.5, 500);
-      ctx.fillStyle = '#78716c';
-      ctx.textAlign = 'right';
-      ctx.fillText(logSubtitle, OUTER_PAD + CONTENT_WIDTH, y + 1);
+    for (let i = 2; i < balls.sections.length; i++) {
+      y += 12;
+      y += renderBallsLeftSectionCard(
+        ctx,
+        balls.sections[i],
+        OUTER_PAD,
+        y,
+        CONTENT_WIDTH,
+        balls.targetPerPlayer,
+        isMultiWeek,
+        draw
+      );
     }
-    y += 18;
-
-    const lDateW = 92;
-    const lPlayerW = 156;
-    const lActionW = 98;
-    const lQtyW = 52;
-    const lNotesW = CONTENT_WIDTH - (lDateW + lPlayerW + lActionW + lQtyW);
-
-    const lxDate = OUTER_PAD;
-    const lxPlayer = lxDate + lDateW;
-    const lxAction = lxPlayer + lPlayerW;
-    const lxQty = lxAction + lActionW;
-    const lxNotes = lxQty + lQtyW;
-
-    const logHeaderH = 26;
-    const logRowLayouts = balls.recentLog.map((entry) => {
-      ctx.font = font(10, 400);
-      const lines = wrapTextLines(ctx, entry.notes || '—', lNotesW - 18);
-      const h = Math.max(26, lines.length * 14 + 10);
-      return { entry, lines, h };
-    });
-    const logTableH = logHeaderH + logRowLayouts.reduce((s, r) => s + r.h, 0);
-
-    if (draw) {
-      drawRoundedRect(ctx, OUTER_PAD, y, CONTENT_WIDTH, logTableH, 10, {
-        fill: '#ffffff',
-        stroke: '#e7e5e4',
-        lineWidth: 1,
-      });
-      ctx.save();
-      traceRoundedRect(ctx, OUTER_PAD + 0.5, y + 0.5, CONTENT_WIDTH - 1, logTableH - 1, 9.5);
-      ctx.clip();
-
-      ctx.fillStyle = '#fafaf9';
-      ctx.fillRect(OUTER_PAD, y, CONTENT_WIDTH, logHeaderH);
-      ctx.font = font(10, 700);
-      ctx.fillStyle = '#57534e';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      ctx.fillText('Date', lxDate + 10, y + logHeaderH / 2);
-      ctx.fillText('Player', lxPlayer + 6, y + logHeaderH / 2);
-      ctx.fillText('Action', lxAction + 6, y + logHeaderH / 2);
-      ctx.textAlign = 'center';
-      ctx.fillText('Qty', lxQty + lQtyW / 2, y + logHeaderH / 2);
-      ctx.textAlign = 'left';
-      ctx.fillText('Match / Notes', lxNotes + 8, y + logHeaderH / 2);
-
-      ctx.strokeStyle = '#e7e5e4';
-      ctx.beginPath();
-      ctx.moveTo(OUTER_PAD, y + logHeaderH);
-      ctx.lineTo(OUTER_PAD + CONTENT_WIDTH, y + logHeaderH);
-      ctx.stroke();
-
-      let ly = y + logHeaderH;
-      logRowLayouts.forEach(({ entry, lines, h }, idx) => {
-        const midY = ly + h / 2;
-        ctx.textBaseline = 'middle';
-
-        ctx.font = font(10, 500);
-        ctx.fillStyle = '#57534e';
-        ctx.textAlign = 'left';
-        ctx.fillText(truncateText(ctx, entry.date || '—', lDateW - 14), lxDate + 10, midY);
-
-        ctx.font = font(10.5, 600);
-        ctx.fillStyle = '#1c1917';
-        ctx.fillText(
-          truncateText(ctx, entry.playerName || '—', lPlayerW - 12),
-          lxPlayer + 6,
-          midY
-        );
-
-        const actColors = getActionColors(entry.action);
-        drawPill(ctx, lxAction + 6, midY - 8.5, entry.actionLabel, {
-          bg: actColors.bg,
-          borderColor: actColors.border,
-          textColor: actColors.text,
-          fontSpec: font(9, 700),
-          padX: 7,
-          height: 17,
-          draw: true,
-        });
-
-        ctx.font = font(10.5, 700);
-        ctx.fillStyle = '#1c1917';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(entry.qty), lxQty + lQtyW / 2, midY);
-
-        ctx.font = font(10, 400);
-        ctx.fillStyle = '#57534e';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        const textBlockH = lines.length * 14;
-        const startTextY = ly + (h - textBlockH) / 2 + 1;
-        lines.forEach((line, lIdx) => {
-          ctx.fillText(line, lxNotes + 8, startTextY + lIdx * 14);
-        });
-
-        if (idx < logRowLayouts.length - 1) {
-          ctx.strokeStyle = '#f5f5f4';
-          ctx.beginPath();
-          ctx.moveTo(OUTER_PAD, ly + h);
-          ctx.lineTo(OUTER_PAD + CONTENT_WIDTH, ly + h);
-          ctx.stroke();
-        }
-        ly += h;
-      });
-
-      ctx.restore();
-    }
-
-    y += logTableH;
+  } else {
+    y += renderBallsLeftSectionCard(
+      ctx,
+      balls.sections[0],
+      OUTER_PAD,
+      y,
+      CONTENT_WIDTH,
+      balls.targetPerPlayer,
+      isMultiWeek,
+      draw
+    );
   }
 
   return y + OUTER_PAD;

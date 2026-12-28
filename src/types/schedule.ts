@@ -75,6 +75,8 @@ export interface WaiverEntry {
   notes: string;
 }
 
+export type MatchVenueType = 'home' | 'away' | 'unknown';
+
 export interface MatchColumn {
   colIndex: number;
   dateLabel: string;
@@ -83,6 +85,7 @@ export interface MatchColumn {
   time: string;
   vsTeam: string;
   location: string;
+  venueType: MatchVenueType;
   hasScheduleChange: boolean;
   changedFields: string[];
   cellBackgrounds: {

@@ -7,6 +7,23 @@ import { TEST_SCHEDULE_PAYLOAD } from '../../test/fixtures';
 import * as api from '../../lib/api';
 import * as matchDayPng from '../../lib/matchDayPng';
 import { App } from '../../App';
+import type { RawSheetPayload } from '../../types/schedule';
+
+function makeHomeAwayPayload(): RawSheetPayload {
+  return {
+    ...TEST_SCHEDULE_PAYLOAD,
+    rows: TEST_SCHEDULE_PAYLOAD.rows.map((row, rIdx) => {
+      if (rIdx === 5) {
+        return row.map((cell, cIdx) => {
+          if (cIdx === 3) return 'Park A (Home)';
+          if (cIdx === 4) return 'Park B (Away)';
+          return cell;
+        });
+      }
+      return row;
+    }),
+  };
+}
 
 describe('MatchDayPrintSheet & PrintMenu', () => {
   beforeEach(() => {
@@ -17,56 +34,70 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     vi.restoreAllMocks();
   });
 
-  const schedule = parseSchedulePayload(
-    TEST_SCHEDULE_PAYLOAD,
+  const homeAwaySchedule = parseSchedulePayload(
+    makeHomeAwayPayload(),
     new Date('2026-12-27T20:00:00Z')
   );
 
-  it('renders upcoming match lineup, court ball totals, subs, unavailable players, KPIs, and activity log', () => {
-    const { container } = render(
-      <MatchDayPrintSheet schedule={schedule} match={schedule.matches[0]} />
-    );
-
-    expect(screen.getByText(/vs Team Alpha/i)).toBeInTheDocument();
-    expect(screen.getByText('9:00 AM')).toBeInTheDocument();
-    expect(screen.getByText('Park A')).toBeInTheDocument();
-    expect(screen.getByText('3/3 lines set')).toBeInTheDocument();
-
-    // Line pills & court ratings + ball totals
-    expect(screen.getAllByText('Line 1').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('4 balls')).toBeInTheDocument();
-    expect(screen.getByText('3 balls')).toBeInTheDocument();
-    expect(screen.getAllByText('7.0')).toHaveLength(3);
-
-    // Subs & unavailable summaries
-    expect(screen.getByText(/Subs \/ Available:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Unavailable \(X\):/i)).toBeInTheDocument();
-
-    // Ball Distribution KPIs & table
-    expect(screen.getByText('Ball Distribution')).toBeInTheDocument();
-    expect(screen.getByText('4 of 11')).toBeInTheDocument();
-    expect(screen.getByText('12 / 24')).toBeInTheDocument();
-    expect(container.querySelectorAll('.print-match-day-table').length).toBe(2);
-    expect(screen.getByText('Recent Ball Activity (9)')).toBeInTheDocument();
-    expect(screen.getByText('Latest 5 of 9')).toBeInTheDocument();
-    expect(screen.getByText('Topped back up')).toBeInTheDocument();
-  });
-
-  it('renders multiple weeks with Playing column pills when passed a matches array', () => {
+  it('renders Home match Use balls badges, Needs balls flag, simplified Team Balls Left, and omits activity/KPI clutter', () => {
     const { container } = render(
       <MatchDayPrintSheet
-        schedule={schedule}
-        matches={[schedule.matches[0], schedule.matches[1]]}
+        schedule={homeAwaySchedule}
+        match={homeAwaySchedule.matches[0]}
+      />
+    );
+
+    expect(screen.getByText('vs Team Alpha')).toBeInTheDocument();
+    expect(screen.getByText('Home · Our Balls')).toBeInTheDocument();
+    expect(screen.getByText('9:00 AM')).toBeInTheDocument();
+    expect(screen.getByText('Park A (Home)')).toBeInTheDocument();
+    expect(screen.getByText('3/3 lines set')).toBeInTheDocument();
+    expect(screen.getAllByText('7.0')).toHaveLength(3);
+
+    // Home ball provider badges & court needing balls
+    expect(screen.getAllByText('Use balls').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Needs balls')).toBeInTheDocument();
+    expect(screen.getByText(/Line 1: Daniel Cho/)).toBeInTheDocument();
+
+    // Simplified Team Balls Left section
+    expect(screen.getByText('Team Balls Left')).toBeInTheDocument();
+    expect(screen.getByText('Total: 7 left')).toBeInTheDocument();
+    expect(container.querySelectorAll('.print-match-day-table')).toHaveLength(2);
+    expect(screen.getAllByText('Use')).toHaveLength(2);
+
+    // Verify removed clutter is absent
+    expect(screen.queryByText(/Recent Ball Activity/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Captain Reserve/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Distributed/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Used$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Topped back up/i)).not.toBeInTheDocument();
+  });
+
+  it('renders Home and Away matches together with Away do-not-use-balls notice and zero Use balls badges on Away', () => {
+    const { container } = render(
+      <MatchDayPrintSheet
+        schedule={homeAwaySchedule}
+        matches={[homeAwaySchedule.matches[0], homeAwaySchedule.matches[1]]}
       />
     );
 
     const sections = container.querySelectorAll('section');
     expect(sections.length).toBeGreaterThanOrEqual(2);
     expect(within(sections[0]).getByText('vs Team Alpha')).toBeInTheDocument();
+    expect(within(sections[0]).getByText('Home · Our Balls')).toBeInTheDocument();
+    expect(within(sections[0]).getAllByText('Use balls')).toHaveLength(2);
+
     expect(within(sections[1]).getByText('vs Team Beta')).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Playing' })).toBeInTheDocument();
-    expect(screen.getAllByText('3-Jan L2')).toHaveLength(2);
-    expect(screen.getAllByText('10-Jan L1')).toHaveLength(2);
+    expect(within(sections[1]).getByText('Away · Opp Balls')).toBeInTheDocument();
+    expect(
+      within(sections[1]).getByText(
+        'Away game — opponent provides balls (do not use our balls)'
+      )
+    ).toBeInTheDocument();
+    expect(within(sections[1]).queryByText('Use balls')).not.toBeInTheDocument();
+
+    expect(screen.getByText('Team Balls Left')).toBeInTheDocument();
+    expect(screen.getAllByText('Use (3-Jan)')).toHaveLength(2);
   });
 
   it('renders no-lineup fallback and unsynced Balls message cleanly', () => {
@@ -78,7 +109,7 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
         ['', '', 'Time', '9:00 AM'],
         ['', '', 'Vs Team', 'Team Alpha'],
         ['', '', '', ''],
-        ['Rank', 'Name', 'Location', 'Park A'],
+        ['Rank', 'Name', 'Location', 'Park A (Home)'],
         ['3.5', 'Maya Tanaka', '', ''],
         ['', '', '', ''],
         ['3.5', 'Daniel Cho', '', ''],
@@ -98,7 +129,7 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
   it('opens Print menu, prints next match in portrait mode, resets on afterprint, and downloads PNG', async () => {
     const user = userEvent.setup();
     vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
-    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
+    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(makeHomeAwayPayload());
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
     const downloadSpy = vi
       .spyOn(matchDayPng, 'downloadMatchDayPng')
@@ -111,12 +142,11 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     const printBtn = await screen.findByRole('button', { name: /print/i });
     await user.click(printBtn);
 
-    expect(screen.getByText(/3-Jan · vs Team Alpha/i)).toBeInTheDocument();
+    expect(screen.getByText(/3-Jan · vs Team Alpha \(Home\)/i)).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /download png/i })).toBeEnabled();
     expect(screen.getByRole('menuitem', { name: /print \/ save pdf/i })).toBeEnabled();
     expect(screen.getByRole('menuitem', { name: /full schedule & checklist/i })).toBeEnabled();
 
-    // Print / Save PDF for Next Match & Balls
     await user.click(screen.getByRole('menuitem', { name: /print \/ save pdf/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('print-portrait-page-style')).toBeInTheDocument();
@@ -124,7 +154,6 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(screen.getByTestId('print-schedule-section')).toHaveClass('block', 'print:hidden');
     expect(screen.getByTestId('print-waivers-section')).toHaveClass('hidden');
 
-    // Reset back to full print mode on afterprint
     act(() => {
       window.dispatchEvent(new Event('afterprint'));
     });
@@ -135,7 +164,6 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(screen.getByTestId('print-schedule-section')).toHaveClass('block');
     expect(screen.getByTestId('print-waivers-section')).toHaveClass('hidden', 'print:block');
 
-    // Download PNG
     await user.click(screen.getByRole('button', { name: /print/i }));
     await user.click(screen.getByRole('menuitem', { name: /download png/i }));
     expect(downloadSpy).toHaveBeenCalledTimes(1);
@@ -147,7 +175,7 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
   it('configures number of weeks in PrintMenu via stepper, presets, and input without closing menu', async () => {
     const user = userEvent.setup();
     vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
-    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
+    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(makeHomeAwayPayload());
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
     const downloadSpy = vi
       .spyOn(matchDayPng, 'downloadMatchDayPng')
@@ -162,25 +190,21 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     const weeksInput = within(menu).getByLabelText(/number of weeks/i);
     expect(weeksInput).toHaveValue(1);
 
-    // Stepper + button increases to 2 without closing menu
     await user.click(within(menu).getByRole('button', { name: /increase weeks/i }));
     expect(menu).toBeInTheDocument();
     expect(weeksInput).toHaveValue(2);
     expect(within(menu).getByText('Next 2 Weeks & Balls')).toBeInTheDocument();
     expect(within(menu).getByText('3-Jan – 10-Jan · 2 matches')).toBeInTheDocument();
 
-    // Quick-pick 4 wks preset
     await user.click(within(menu).getByRole('button', { name: '4 wks' }));
     expect(weeksInput).toHaveValue(4);
     expect(within(menu).getByText('3-Jan – 31-Jan · 4 matches')).toBeInTheDocument();
 
-    // Quick-pick All preset
     const allBtn = within(menu).getByRole('button', { name: /^All \(\d+\)$/ });
     const expectedAll = Number(allBtn.textContent?.match(/\d+/)?.[0] ?? 0);
     await user.click(allBtn);
     expect(weeksInput).toHaveValue(expectedAll);
 
-    // Typing directly into input updates live and clamps above maxWeeks
     fireEvent.change(weeksInput, { target: { value: '3' } });
     expect(weeksInput).toHaveValue(3);
     expect(within(menu).getByText('3-Jan – 17-Jan · 3 matches')).toBeInTheDocument();
@@ -188,13 +212,11 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     fireEvent.change(weeksInput, { target: { value: '99' } });
     expect(weeksInput).toHaveValue(expectedAll);
 
-    // Quick-pick 2 wks preset
     await user.click(within(menu).getByRole('button', { name: '2 wks' }));
     expect(weeksInput).toHaveValue(2);
-    expect(within(menu).getByText('2-week image for group chats')).toBeInTheDocument();
-    expect(within(menu).getByText('Portrait 2-week lineup & balls')).toBeInTheDocument();
+    expect(within(menu).getByText('2-week lineup & balls left')).toBeInTheDocument();
+    expect(within(menu).getByText('Portrait 2-week lineup & balls left')).toBeInTheDocument();
 
-    // Print / Save PDF renders both selected matches in print-match-day-section
     await user.click(within(menu).getByRole('menuitem', { name: /print \/ save pdf/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
     const matchDaySection = screen.getByTestId('print-match-day-section');
@@ -205,7 +227,6 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
       window.dispatchEvent(new Event('afterprint'));
     });
 
-    // Download PNG passes the 2 selected matches
     await user.click(screen.getByRole('button', { name: /print/i }));
     await user.click(screen.getByRole('menuitem', { name: /download png/i }));
     expect(downloadSpy).toHaveBeenCalledTimes(1);
@@ -223,7 +244,7 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
         ['', '', 'Time', '9:00 AM', '9:00 AM'],
         ['', '', 'Vs Team', 'Old Team A', 'Old Team B'],
         ['', '', '', '', ''],
-        ['Rank', 'Name', 'Location', 'Park A', 'Park B'],
+        ['Rank', 'Name', 'Location', 'Park A (Home)', 'Park B (Away)'],
         ['3.5', 'Maya Tanaka', '', 'Line 1', ''],
       ],
       backgrounds: Array.from({ length: 7 }, () => Array(5).fill('#ffffff')),

@@ -1,16 +1,7 @@
-import { Fragment } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleDashed,
-  XCircle,
-} from 'lucide-react';
+import { CircleDot } from 'lucide-react';
 import type {
-  BallActionType,
-  BallStockStatus,
   MatchColumn,
   ParsedSchedule,
-  PlayerBallBalance,
   PlayerGroup,
 } from '../types/schedule';
 import { formatRating } from '../lib/mixedDoubles';
@@ -70,32 +61,6 @@ function getLinePillClasses(lineNumber: 1 | 2 | 3 | null, isTentative: boolean):
   }
 }
 
-function getBallBadgeClasses(status: BallStockStatus): string {
-  switch (status) {
-    case 'stocked':
-      return 'bg-emerald-50 border-emerald-200 text-emerald-700';
-    case 'low':
-      return 'bg-amber-50 border-amber-200 text-amber-800';
-    case 'out':
-      return 'bg-red-50 border-red-200 text-red-700';
-    default:
-      return 'bg-stone-100 border-stone-200 text-stone-600';
-  }
-}
-
-function getActionBadgeClasses(action: BallActionType): string {
-  switch (action) {
-    case 'issued':
-      return 'bg-sky-50 border-sky-200 text-sky-800';
-    case 'refill':
-      return 'bg-emerald-50 border-emerald-200 text-emerald-700';
-    case 'used':
-      return 'bg-amber-50 border-amber-200 text-amber-800';
-    default:
-      return 'bg-stone-100 border-stone-200 text-stone-700';
-  }
-}
-
 function getSectionHeaderClasses(group: PlayerGroup): string {
   switch (group) {
     case 'women':
@@ -107,25 +72,15 @@ function getSectionHeaderClasses(group: PlayerGroup): string {
   }
 }
 
-function BallCountPill({ balls }: { balls: PlayerBallBalance | null }) {
-  const count = balls?.onHand ?? 0;
-  const status = balls?.status ?? 'not_issued';
-  return (
-    <span
-      className={`inline-block rounded-full border px-1.5 py-0 text-[9px] font-bold tabular-nums whitespace-nowrap ${getBallBadgeClasses(status)}`}
-    >
-      {count} {count === 1 ? 'ball' : 'balls'}
-    </span>
-  );
+function getCountTextClass(onHand: number, targetPerPlayer: number): string {
+  if (onHand >= targetPerPlayer) return 'text-emerald-700';
+  if (onHand > 0) return 'text-amber-800';
+  return 'text-stone-400';
 }
 
-function formatRosterSummaryItem(
-  entry: MatchDayPlayerWithBalls,
-  hasBallsData: boolean
-): string {
+function formatRosterSummaryItem(entry: MatchDayPlayerWithBalls): string {
   const rank = entry.player.rank ? ` (${entry.player.rank})` : '';
-  const ball = hasBallsData ? ` [${entry.balls?.onHand ?? 0}]` : '';
-  return `${entry.player.name}${rank}${ball}`;
+  return `${entry.player.name}${rank}`;
 }
 
 export function MatchDayPrintSheet({
@@ -141,9 +96,6 @@ export function MatchDayPrintSheet({
   const { balls } = data;
   const limitLabel = formatRating(data.maxCombinedRating);
   const isMultiWeek = data.matches.length > 1;
-  const showMatchCol = data.matches.some(
-    (m) => m.hasAssignedLineup || m.unbucketedAssigned.length > 0
-  );
 
   return (
     <div className="space-y-3 text-stone-900">
@@ -153,19 +105,18 @@ export function MatchDayPrintSheet({
           key={matchData.match.colIndex}
           matchData={matchData}
           limitLabel={limitLabel}
-          hasBallsData={balls.hasBallsData}
         />
       ))}
 
-      {/* Ball Distribution Section */}
-      <section className="space-y-2 break-inside-avoid">
+      {/* Simplified Team Balls Left Section */}
+      <section className="space-y-1.5 break-inside-avoid">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-stone-900">
-            Ball Distribution
+            Team Balls Left
           </h2>
           {balls.hasBallsData && (
-            <span className="text-[10px] font-semibold text-stone-600 tabular-nums">
-              Target: {balls.targetPerPlayer} / player
+            <span className="text-[10px] font-bold text-stone-700 tabular-nums">
+              Total: {balls.totalOnHand} left
             </span>
           )}
         </div>
@@ -173,213 +124,69 @@ export function MatchDayPrintSheet({
         {!balls.hasBallsData ? (
           <div className="rounded-lg border border-stone-300 bg-stone-50 px-3 py-2.5 text-[11px] text-stone-600">
             {balls.hasBallsSheet
-              ? 'No ball distribution entries recorded yet.'
+              ? 'No ball counts recorded yet.'
               : 'Balls tab is not synced yet.'}
           </div>
         ) : (
-          <>
-            <div
-              className={`grid ${
-                balls.startingStock !== null ? 'grid-cols-5' : 'grid-cols-4'
-              } gap-1.5 tabular-nums`}
-            >
-              <KpiBox
-                label="Holding Balls"
-                value={`${balls.holdingCount} of ${balls.totalPlayers}`}
-                sub={`${balls.totalOnHand} ${balls.totalOnHand === 1 ? 'ball' : 'balls'} on hand`}
-              />
-              <KpiBox
-                label="Needs Refill"
-                value={`${balls.needsRefillCount}`}
-                sub={`Target ${balls.targetPerPlayer} / player`}
-                highlight={balls.needsRefillCount > 0}
-              />
-              <KpiBox label="Distributed" value={`${balls.totalDistributed}`} sub="total balls" />
-              <KpiBox label="Used" value={`${balls.totalUsed}`} sub="total balls" />
-              {balls.startingStock !== null && balls.reserveLeft !== null && (
-                <KpiBox
-                  label="Captain Reserve"
-                  value={`${balls.reserveLeft} / ${balls.startingStock}`}
-                  sub="left to issue"
-                />
-              )}
-            </div>
-
-            <div className="rounded-lg border border-stone-300 bg-white overflow-hidden">
-              <table className="w-full border-collapse text-left print-match-day-table">
-                <thead>
-                  <tr className="bg-stone-50 border-b border-stone-300 text-stone-600">
-                    <th className="font-bold text-center w-12">Rank</th>
-                    <th className="font-bold">Name</th>
-                    {showMatchCol && (
-                      <th className="font-bold text-center whitespace-nowrap">
-                        {isMultiWeek ? 'Playing' : 'Match'}
+          <div
+            className={`grid ${
+              balls.sections.length >= 2 ? 'grid-cols-2 gap-2' : 'grid-cols-1'
+            } items-start`}
+          >
+            {balls.sections.map((section) => (
+              <div
+                key={section.label}
+                className="rounded-lg border border-stone-300 bg-white overflow-hidden break-inside-avoid"
+              >
+                <table className="w-full border-collapse text-left print-match-day-table">
+                  <thead>
+                    <tr className={`border-b border-stone-200 ${getSectionHeaderClasses(section.group)}`}>
+                      <th className="font-bold uppercase tracking-wide text-[9px]">
+                        {section.label}
                       </th>
-                    )}
-                    <th className="font-bold text-center whitespace-nowrap">Dist.</th>
-                    <th className="font-bold text-center whitespace-nowrap">Used</th>
-                    <th className="font-bold text-center whitespace-nowrap">On Hand</th>
-                    <th className="font-bold text-right whitespace-nowrap">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {balls.sections.map((section) => (
-                    <Fragment key={section.label}>
-                      <tr
-                        className={`border-y border-stone-200 ${getSectionHeaderClasses(section.group)}`}
-                      >
+                      <th className="font-bold uppercase tracking-wide text-[9px] text-right whitespace-nowrap">
+                        Balls Left
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {section.rows.map((row) => (
+                      <tr key={row.id} className="border-b border-stone-100 last:border-b-0">
+                        <td className="font-medium text-stone-900">
+                          <span className="inline-flex flex-wrap items-center gap-1.5">
+                            {row.rank && (
+                              <span className="text-[9px] font-semibold text-stone-400 tabular-nums">
+                                {row.rank}
+                              </span>
+                            )}
+                            <span>{row.name}</span>
+                            {row.useBallsDates.length > 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1 py-0 text-[8px] font-bold leading-tight whitespace-nowrap">
+                                <CircleDot className="h-2 w-2 shrink-0" />
+                                <span>
+                                  {isMultiWeek
+                                    ? `Use (${row.useBallsDates.join(', ')})`
+                                    : 'Use'}
+                                </span>
+                              </span>
+                            )}
+                          </span>
+                        </td>
                         <td
-                          colSpan={showMatchCol ? 7 : 6}
-                          className="font-bold uppercase tracking-wide text-[9px]"
+                          className={`text-right font-extrabold tabular-nums whitespace-nowrap ${getCountTextClass(
+                            row.onHand,
+                            balls.targetPerPlayer
+                          )}`}
                         >
-                          {section.label}
+                          {row.onHand}
                         </td>
                       </tr>
-                      {section.rows.map((row) => (
-                        <tr key={row.id} className="border-b border-stone-100 last:border-b-0">
-                          <td className="text-center font-semibold text-stone-600 tabular-nums">
-                            {row.rank || '—'}
-                          </td>
-                          <td className="font-medium text-stone-900 whitespace-nowrap">
-                            {row.name}
-                          </td>
-                          {showMatchCol && (
-                            <td className="text-center">
-                              {isMultiWeek ? (
-                                row.matchAssignments.length > 0 ? (
-                                  <span className="inline-flex flex-wrap items-center justify-center gap-1">
-                                    {row.matchAssignments.map((assignment, idx) => (
-                                      <span
-                                        key={`${row.id}-${assignment.dateLabel}-${idx}`}
-                                        className={`inline-block rounded px-1.5 py-0 text-[8.5px] font-bold whitespace-nowrap ${getLinePillClasses(
-                                          assignment.lineNumber,
-                                          assignment.isTentative
-                                        )}`}
-                                      >
-                                        {assignment.dateLabel}{' '}
-                                        {assignment.label.replace(/\bline\s*/i, 'L')}
-                                      </span>
-                                    ))}
-                                  </span>
-                                ) : (
-                                  <span className="text-stone-300">—</span>
-                                )
-                              ) : row.matchAssignment ? (
-                                <span
-                                  className={`inline-block rounded px-1.5 py-0 text-[8.5px] font-bold whitespace-nowrap ${getLinePillClasses(
-                                    row.matchAssignment.lineNumber,
-                                    row.matchAssignment.isTentative
-                                  )}`}
-                                >
-                                  {row.matchAssignment.label}
-                                </span>
-                              ) : (
-                                <span className="text-stone-300">—</span>
-                              )}
-                            </td>
-                          )}
-                          <td className="text-center text-stone-700 tabular-nums">
-                            {row.distributed}
-                          </td>
-                          <td className="text-center text-stone-700 tabular-nums">{row.used}</td>
-                          <td className="text-center font-bold text-stone-900 tabular-nums">
-                            {row.onHand}
-                          </td>
-                          <td className="text-right whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0 text-[8.5px] font-semibold whitespace-nowrap ${getBallBadgeClasses(
-                                row.status
-                              )}`}
-                            >
-                              {row.status === 'stocked' ? (
-                                <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
-                              ) : row.status === 'low' ? (
-                                <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
-                              ) : row.status === 'out' ? (
-                                <XCircle className="h-2.5 w-2.5 shrink-0" />
-                              ) : (
-                                <CircleDashed className="h-2.5 w-2.5 shrink-0" />
-                              )}
-                              <span>{row.statusLabel}</span>
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-stone-50 border-t border-stone-300 font-bold text-stone-900 tabular-nums">
-                    <td className="text-center">—</td>
-                    <td>
-                      Total ({balls.totalPlayers}{' '}
-                      {balls.totalPlayers === 1 ? 'player' : 'players'})
-                    </td>
-                    {showMatchCol && <td />}
-                    <td className="text-center">{balls.totalDistributed}</td>
-                    <td className="text-center">{balls.totalUsed}</td>
-                    <td className="text-center">{balls.totalOnHand}</td>
-                    <td className="text-right text-stone-600 font-semibold">
-                      {balls.holdingCount} holding
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            {balls.recentLog.length > 0 && (
-              <div className="space-y-1 pt-1 break-inside-avoid">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-[10px] font-extrabold uppercase tracking-wider text-stone-900">
-                    Recent Ball Activity ({balls.totalLogCount})
-                  </h3>
-                  <span className="text-[9px] text-stone-500">
-                    {balls.totalLogCount > balls.recentLog.length
-                      ? `Latest ${balls.recentLog.length} of ${balls.totalLogCount}`
-                      : 'Newest first'}
-                  </span>
-                </div>
-                <div className="rounded-lg border border-stone-300 bg-white overflow-hidden">
-                  <table className="w-full border-collapse text-left print-match-day-table">
-                    <thead>
-                      <tr className="bg-stone-50 border-b border-stone-200 text-stone-600">
-                        <th className="font-bold whitespace-nowrap">Date</th>
-                        <th className="font-bold whitespace-nowrap">Player</th>
-                        <th className="font-bold whitespace-nowrap">Action</th>
-                        <th className="font-bold text-center whitespace-nowrap">Qty</th>
-                        <th className="font-bold">Match / Notes</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {balls.recentLog.map((entry) => (
-                        <tr key={entry.id} className="border-b border-stone-100 last:border-b-0">
-                          <td className="text-stone-600 tabular-nums whitespace-nowrap">
-                            {entry.date || '—'}
-                          </td>
-                          <td className="font-medium text-stone-900 whitespace-nowrap">
-                            {entry.playerName || '—'}
-                          </td>
-                          <td className="whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center rounded-full border px-1.5 py-0 text-[8.5px] font-semibold ${getActionBadgeClasses(
-                                entry.action
-                              )}`}
-                            >
-                              {entry.actionLabel}
-                            </span>
-                          </td>
-                          <td className="text-center font-semibold text-stone-900 tabular-nums">
-                            {entry.qty}
-                          </td>
-                          <td className="text-stone-600">{entry.notes || '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )}
-          </>
+            ))}
+          </div>
         )}
       </section>
     </div>
@@ -389,13 +196,13 @@ export function MatchDayPrintSheet({
 function MatchLineupCard({
   matchData,
   limitLabel,
-  hasBallsData,
 }: {
   matchData: MatchDaySingleMatchData;
   limitLabel: string;
-  hasBallsData: boolean;
 }) {
-  const { match } = matchData;
+  const { match, ballPlan } = matchData;
+  const isHome = !match.isBye && match.venueType === 'home';
+  const isAway = !match.isBye && match.venueType === 'away';
   const hasLineIssue = matchData.hasAssignedLineup
     ? matchData.assignedHasErrors
     : matchData.maxLegalLines < matchData.requiredLines;
@@ -472,6 +279,16 @@ function MatchLineupCard({
                 Schedule Change
               </span>
             )}
+            {isHome && (
+              <span className="rounded bg-emerald-50 border border-emerald-200 text-emerald-800 px-1.5 py-0.5 text-[9px] font-bold">
+                Home · Our Balls
+              </span>
+            )}
+            {isAway && (
+              <span className="rounded bg-slate-100 border border-slate-300 text-slate-700 px-1.5 py-0.5 text-[9px] font-bold">
+                Away · Opp Balls
+              </span>
+            )}
           </div>
 
           <div className="text-sm font-bold">
@@ -545,13 +362,45 @@ function MatchLineupCard({
       </div>
 
       <div className="p-2.5 space-y-2 bg-white">
+        {isAway && (
+          <div className="rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-700">
+            Away game — opponent provides balls (do not use our balls)
+          </div>
+        )}
+
+        {isHome &&
+          (ballPlan.providers.length > 0 || ballPlan.courtsNeedingBalls.length > 0) && (
+            <div
+              className={`rounded-md border px-2.5 py-1.5 text-[10.5px] font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
+                ballPlan.providers.length === 0 && ballPlan.courtsNeedingBalls.length > 0
+                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border-lime-300 bg-lime-50 text-emerald-950'
+              }`}
+            >
+              <span className="font-bold">Use balls:</span>
+              {ballPlan.providers.length > 0 && (
+                <span>
+                  {ballPlan.providers
+                    .map((p) => `${p.lineLabel}: ${p.playerName}`)
+                    .join(' · ')}
+                </span>
+              )}
+              {ballPlan.courtsNeedingBalls.length > 0 && (
+                <span className="font-bold text-amber-800">
+                  {ballPlan.providers.length > 0 ? '· ' : ''}
+                  {ballPlan.courtsNeedingBalls.map((l) => `${l}: Needs balls`).join(' · ')}
+                </span>
+              )}
+            </div>
+          )}
+
         {hasAnyAssigned ? (
           <div className="space-y-1.5">
             {matchData.lines.length > 0 && (
               <>
                 <div className="flex items-center justify-between text-[9.5px] font-bold uppercase tracking-wider text-stone-500 px-1">
                   <span>Assigned Lineup (≤ {limitLabel})</span>
-                  <span>{hasBallsData ? 'Rating · Court Balls' : 'Rating'}</span>
+                  <span>Rating</span>
                 </div>
                 <div className="space-y-1">
                   {matchData.lines.map((line) => (
@@ -583,7 +432,14 @@ function MatchLineupCard({
                                   )
                                   .join(', ')}
                               </span>
-                              {hasBallsData && <BallCountPill balls={line.women[0].balls} />}
+                              {isHome &&
+                                line.ballProviderId &&
+                                line.women.some((m) => m.player.id === line.ballProviderId) && (
+                                  <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1.5 py-0 text-[9px] font-bold whitespace-nowrap">
+                                    <CircleDot className="h-2.5 w-2.5 shrink-0" />
+                                    <span>Use balls</span>
+                                  </span>
+                                )}
                             </>
                           ) : (
                             <span className="font-semibold text-red-700">Missing W</span>
@@ -601,7 +457,14 @@ function MatchLineupCard({
                                   )
                                   .join(', ')}
                               </span>
-                              {hasBallsData && <BallCountPill balls={line.men[0].balls} />}
+                              {isHome &&
+                                line.ballProviderId &&
+                                line.men.some((m) => m.player.id === line.ballProviderId) && (
+                                  <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1.5 py-0 text-[9px] font-bold whitespace-nowrap">
+                                    <CircleDot className="h-2.5 w-2.5 shrink-0" />
+                                    <span>Use balls</span>
+                                  </span>
+                                )}
                             </>
                           ) : (
                             <span className="font-semibold text-red-700">Missing M</span>
@@ -618,10 +481,9 @@ function MatchLineupCard({
                               ? formatRating(line.combinedRating)
                               : '')}
                         </span>
-                        {hasBallsData && line.courtBallsOnHand !== null && (
-                          <span className="rounded-full bg-white border border-stone-300 px-1.5 py-0 text-[9px] font-bold text-stone-700 whitespace-nowrap">
-                            {line.courtBallsOnHand}{' '}
-                            {line.courtBallsOnHand === 1 ? 'ball' : 'balls'}
+                        {isHome && line.needsBalls && (
+                          <span className="rounded bg-amber-100 border border-amber-300 text-amber-900 px-1.5 py-0 text-[9px] font-bold whitespace-nowrap">
+                            Needs balls
                           </span>
                         )}
                       </div>
@@ -645,7 +507,6 @@ function MatchLineupCard({
                     {entry.player.rank ? ` (${entry.player.rank})` : ''}
                   </span>
                 </div>
-                {hasBallsData && <BallCountPill balls={entry.balls} />}
               </div>
             ))}
           </div>
@@ -664,13 +525,11 @@ function MatchLineupCard({
                   title={`Available Women (${matchData.availableWomen.length})`}
                   headerClass="bg-rose-50 text-rose-900"
                   players={matchData.availableWomen}
-                  hasBallsData={hasBallsData}
                 />
                 <AvailableListCard
                   title={`Available Men (${matchData.availableMen.length})`}
                   headerClass="bg-sky-50 text-sky-900"
                   players={matchData.availableMen}
-                  hasBallsData={hasBallsData}
                 />
               </div>
             )}
@@ -682,25 +541,19 @@ function MatchLineupCard({
             {matchData.hasAssignedLineup && subsList.length > 0 && (
               <p>
                 <span className="font-bold text-emerald-800">Subs / Available:</span>{' '}
-                {subsList
-                  .map((entry) => formatRosterSummaryItem(entry, hasBallsData))
-                  .join(', ')}
+                {subsList.map(formatRosterSummaryItem).join(', ')}
               </p>
             )}
             {matchData.questionablePlayers.length > 0 && (
               <p>
                 <span className="font-bold text-amber-800">Questionable (?):</span>{' '}
-                {matchData.questionablePlayers
-                  .map((entry) => formatRosterSummaryItem(entry, hasBallsData))
-                  .join(', ')}
+                {matchData.questionablePlayers.map(formatRosterSummaryItem).join(', ')}
               </p>
             )}
             {matchData.unavailablePlayers.length > 0 && (
               <p>
                 <span className="font-bold text-red-700">Unavailable (X):</span>{' '}
-                {matchData.unavailablePlayers
-                  .map((entry) => formatRosterSummaryItem(entry, hasBallsData))
-                  .join(', ')}
+                {matchData.unavailablePlayers.map(formatRosterSummaryItem).join(', ')}
               </p>
             )}
           </div>
@@ -714,12 +567,10 @@ function AvailableListCard({
   title,
   headerClass,
   players,
-  hasBallsData,
 }: {
   title: string;
   headerClass: string;
   players: MatchDayPlayerWithBalls[];
-  hasBallsData: boolean;
 }) {
   return (
     <div className="rounded-md border border-stone-200 overflow-hidden">
@@ -733,55 +584,16 @@ function AvailableListCard({
           {players.map((entry) => (
             <li
               key={entry.player.id}
-              className="px-2 py-1 flex items-center justify-between gap-1.5"
+              className="px-2 py-1 flex items-center gap-1.5"
             >
-              <span className="truncate">
-                <span className="text-stone-400 font-semibold tabular-nums mr-1">
-                  {entry.player.rank || '—'}
-                </span>
-                <span className="text-stone-800">{entry.player.name}</span>
+              <span className="text-stone-400 font-semibold tabular-nums">
+                {entry.player.rank || '—'}
               </span>
-              {hasBallsData && <BallCountPill balls={entry.balls} />}
+              <span className="text-stone-800 truncate">{entry.player.name}</span>
             </li>
           ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-function KpiBox({
-  label,
-  value,
-  sub,
-  highlight = false,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-md border px-2 py-1.5 ${
-        highlight ? 'border-amber-200 bg-amber-50/70' : 'border-stone-200 bg-white'
-      }`}
-    >
-      <p
-        className={`text-[8px] font-bold uppercase tracking-wide ${
-          highlight ? 'text-amber-800' : 'text-stone-500'
-        }`}
-      >
-        {label}
-      </p>
-      <p
-        className={`text-sm font-extrabold leading-tight mt-0.5 ${
-          highlight ? 'text-amber-900' : 'text-stone-900'
-        }`}
-      >
-        {value}
-      </p>
-      <p className="text-[8.5px] text-stone-500">{sub}</p>
     </div>
   );
 }

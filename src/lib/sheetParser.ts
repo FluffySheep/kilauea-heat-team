@@ -8,6 +8,7 @@ import type {
   BallStockStatus,
   LegendItem,
   MatchColumn,
+  MatchVenueType,
   ParsedSchedule,
   PlayerBallBalance,
   PlayerGroup,
@@ -777,6 +778,18 @@ export function parseBallsSheet(
   };
 }
 
+export function parseMatchVenueType(
+  location: string,
+  isBye = false
+): MatchVenueType {
+  if (isBye) return 'unknown';
+  const cleaned = (location || '').trim();
+  if (!cleaned) return 'unknown';
+  if (/\bhome\b|\(\s*h\s*\)/i.test(cleaned)) return 'home';
+  if (/\baway\b|\(\s*a\s*\)|^@\s*/i.test(cleaned)) return 'away';
+  return 'unknown';
+}
+
 export function parseSchedulePayload(
   payload: RawSheetPayload,
   now: Date = new Date()
@@ -900,6 +913,7 @@ export function parseSchedulePayload(
       time,
       vsTeam,
       location,
+      venueType: parseMatchVenueType(location, isBye),
       hasScheduleChange: changedFields.length > 0,
       changedFields,
       cellBackgrounds: {

@@ -6,6 +6,7 @@ import {
   isGreenHighlight,
   isYellowHighlight,
   parseBallsSheet,
+  parseMatchVenueType,
   parseSchedulePayload,
   parseWaiverAndName,
   parseWaiversSheet,
@@ -511,5 +512,15 @@ describe('parseSchedulePayload', () => {
     expect(
       getVisibleScheduleMatches(parsedAssigned.matches, parsedAssigned.players).map((m) => m.dateLabel)
     ).toEqual(['3-Jan', '31-Jan', '28-Feb', '7-Mar', '14-Mar', '21-Mar']);
+  });
+
+  it('classifies Home, Away, and unknown match venues via parseMatchVenueType', () => {
+    expect(parseMatchVenueType('CORP (Home)')).toBe('home');
+    expect(parseMatchVenueType('Park A (H)')).toBe('home');
+    expect(parseMatchVenueType('CORP (Away)')).toBe('away');
+    expect(parseMatchVenueType('Park B (A)')).toBe('away');
+    expect(parseMatchVenueType('@ Rival Club')).toBe('away');
+    expect(parseMatchVenueType('Park A')).toBe('unknown');
+    expect(parseMatchVenueType('CORP (Home)', true)).toBe('unknown');
   });
 });

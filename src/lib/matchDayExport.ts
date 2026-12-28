@@ -15,6 +15,11 @@ import {
   analyzeMatchPairings,
   inferMaxCombinedRating,
 } from './mixedDoubles';
+import {
+  computeScheduleBallPlan,
+  normalizePlayerKey,
+  type MatchBallPlan,
+} from './ballAssignments';
 
 export interface MatchDayPlayerWithBalls {
   player: PlayerRow;
@@ -33,6 +38,9 @@ export interface MatchDayLineEntry {
   isValid: boolean;
   issue: string | null;
   courtBallsOnHand: number | null;
+  ballProviderId: string | null;
+  ballProviderName: string | null;
+  needsBalls: boolean;
 }
 
 export interface MatchDayUnbucketedAssignedEntry {
@@ -56,6 +64,7 @@ export interface MatchDayBallRow extends PlayerBallBalance {
     isTentative: boolean;
   } | null;
   matchAssignments: MatchDayBallAssignment[];
+  useBallsDates: string[];
 }
 
 export interface MatchDayBallSection {
@@ -83,6 +92,7 @@ export interface MatchDayBallsSummary {
 
 export interface MatchDaySingleMatchData {
   match: MatchColumn;
+  ballPlan: MatchBallPlan;
   availabilitySummary: {
     womenAvailable: number;
     womenTotal: number;
@@ -113,10 +123,6 @@ export interface MatchDayExportData extends MatchDaySingleMatchData {
   maxCombinedRating: number;
   matches: MatchDaySingleMatchData[];
   balls: MatchDayBallsSummary;
-}
-
-function normalizePlayerKey(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function slugifySegment(value: string): string {
@@ -191,9 +197,28 @@ export function buildMatchDayFilename(
   return `match-day-${firstSlug}-to-${lastSlug}-${targetMatches.length}wks.png`;
 }
 
+function buildFallbackBallPlan(match: MatchColumn): MatchBallPlan {
+  return {
+    colIndex: match.colIndex,
+    venueType: match.venueType,
+    ballPolicy: match.isBye
+      ? 'bye'
+      : match.venueType === 'home'
+        ? 'home'
+        : match.venueType === 'away'
+          ? 'away'
+          : 'unknown',
+    courts: {},
+    providersByPlayerId: {},
+    providers: [],
+    courtsNeedingBalls: [],
+  };
+}
+
 function buildSingleMatchData(
   schedule: ParsedSchedule,
   match: MatchColumn,
+  ballPlan: MatchBallPlan,
   ballsByPlayer: Map<string, PlayerBallBalance>,
   hasBallsData: boolean,
   maxCombinedRating: number
@@ -226,6 +251,8 @@ function buildSingleMatchData(
       ? allMembers.reduce((sum, member) => sum + (member.balls?.onHand ?? 0), 0)
       : null;
 
+    const courtPlan = ballPlan.courts[line.lineKey];
+
     return {
       lineKey: line.lineKey,
       lineLabel: line.lineLabel,
@@ -238,6 +265,9 @@ function buildSingleMatchData(
       isValid: line.isValid,
       issue: line.issue,
       courtBallsOnHand,
+      ballProviderId: courtPlan?.providerId ?? null,
+      ballProviderName: courtPlan?.providerName ?? null,
+      needsBalls: courtPlan?.needsBalls ?? false,
     };
   });
 
@@ -285,6 +315,7 @@ function buildSingleMatchData(
 
   return {
     match,
+    ballPlan,
     availabilitySummary,
     hasAssignedLineup: analysis.hasAssignedLineup,
     assignedValidCount: analysis.assignedValidCount,
@@ -333,10 +364,20 @@ export function buildMatchDayExportData(
 
   const hasBallsData = schedule.balls.players.length > 0;
   const maxCombinedRating = inferMaxCombinedRating(schedule.title);
+  const scheduleBallPlan = computeScheduleBallPlan(schedule);
 
-  const matchDataList = targetMatches.map((match) =>
-    buildSingleMatchData(schedule, match, ballsByPlayer, hasBallsData, maxCombinedRating)
-  );
+  const matchDataList = targetMatches.map((match) => {
+    const ballPlan =
+      scheduleBallPlan.byMatchCol[match.colIndex] ?? buildFallbackBallPlan(match);
+    return buildSingleMatchData(
+      schedule,
+      match,
+      ballPlan,
+      ballsByPlayer,
+      hasBallsData,
+      maxCombinedRating
+    );
+  });
   const firstMatchData = matchDataList[0];
 
   const totalPlayers = schedule.balls.players.length;
@@ -355,7 +396,10 @@ export function buildMatchDayExportData(
   const toBallRow = (entry: PlayerBallBalance): MatchDayBallRow => {
     const matchedPlayer = scheduleByPlayer.get(normalizePlayerKey(entry.name));
     const matchAssignments: MatchDayBallAssignment[] = [];
-    for (const m of targetMatches) {
+    const useBallsDates: string[] = [];
+
+    for (const md of matchDataList) {
+      const m = md.match;
       const cell = matchedPlayer?.cells[m.colIndex];
       if (cell?.status === 'assigned') {
         matchAssignments.push({
@@ -364,6 +408,9 @@ export function buildMatchDayExportData(
           lineNumber: getAssignedLineNumber(cell.label),
           isTentative: cell.isTentativeLineup,
         });
+      }
+      if (matchedPlayer && md.ballPlan.providersByPlayerId[matchedPlayer.id]) {
+        useBallsDates.push(m.dateLabel);
       }
     }
 
@@ -381,6 +428,7 @@ export function buildMatchDayExportData(
       ...entry,
       matchAssignment,
       matchAssignments,
+      useBallsDates,
     };
   };
 

@@ -369,4 +369,52 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getAllByText('X')).toHaveLength(1);
     expect(screen.getAllByText('Line 1?').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('shows Home ball providers and Away do-not-use-balls guidance in ScheduleTable and MatchList', async () => {
+    const user = userEvent.setup();
+    const withHomeAway = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: TEST_SCHEDULE_PAYLOAD.rows.map((row, rIdx) => {
+        if (rIdx === 5) {
+          return row.map((cell, cIdx) => {
+            if (cIdx === 3) return 'Park A (Home)';
+            if (cIdx === 4) return 'Park B (Away)';
+            return cell;
+          });
+        }
+        return row;
+      }),
+    };
+    const parsed = parseSchedulePayload(withHomeAway, new Date('2026-12-27T20:00:00Z'));
+
+    const { unmount } = render(<ScheduleTable schedule={parsed} />);
+    expect(screen.getByText('Balls')).toBeInTheDocument();
+    expect(screen.getByText('Our balls')).toBeInTheDocument();
+    expect(screen.getByText('Opp balls')).toBeInTheDocument();
+    expect(screen.getByText("Don't use ours")).toBeInTheDocument();
+    expect(screen.getByText('Daniel, Alex')).toBeInTheDocument();
+    expect(screen.getByText('+1 needed')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Use your balls (Home game)')).toHaveLength(2);
+    expect(
+      screen.getByText('= Use your balls (Home only; Away = opponent provides)')
+    ).toBeInTheDocument();
+    unmount();
+
+    render(<MatchList schedule={parsed} />);
+    expect(screen.getByText('Home · Our Balls')).toBeInTheDocument();
+    expect(screen.getByText('Away · Opp Balls')).toBeInTheDocument();
+    expect(
+      screen.getByText('Away game — opponent provides balls (do not use ours)')
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Use balls').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Needs balls')).toBeInTheDocument();
+    expect(screen.getAllByText('Use ball')).toHaveLength(2);
+
+    // Expand the Away match card (10-Jan) and confirm NO Use balls / Use ball badges appear there
+    const rosterButtons = screen.getAllByRole('button', { name: /roster/i });
+    await user.click(rosterButtons[1]);
+    const awayCard = screen.getByText(/10-Jan/).closest('article')!;
+    expect(awayCard).not.toHaveTextContent('Use balls');
+    expect(awayCard).not.toHaveTextContent('Use ball');
+  });
 });

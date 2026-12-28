@@ -1,10 +1,12 @@
 import { Fragment } from 'react';
+import { CircleDot } from 'lucide-react';
 import type { AvailabilityCell, ParsedSchedule, PlayerRow, SeasonHalf } from '../types/schedule';
 import {
   getAssignedLineNumber,
   getMatchAvailabilitySummary,
   getVisibleScheduleMatches,
 } from '../lib/sheetParser';
+import { computeScheduleBallPlan, getFirstName } from '../lib/ballAssignments';
 
 interface ScheduleTableProps {
   schedule: ParsedSchedule;
@@ -57,7 +59,10 @@ function getLineCellTintClass(
   return cell?.isLineupHighlight ? 'bg-emerald-50' : '';
 }
 
-function renderCellContent(cell: AvailabilityCell | undefined) {
+function renderCellContent(
+  cell: AvailabilityCell | undefined,
+  isBallProvider = false
+) {
   if (!cell || (cell.status === 'available' && !cell.label)) {
     return null;
   }
@@ -81,7 +86,7 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
       </span>
     );
   }
-  return (
+  const pill = (
     <span
       title={cell.isTentativeLineup ? 'Tentative lineup' : undefined}
       className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold print:px-1 print:py-0 print:text-[8.5px] print:whitespace-nowrap ${getLinePillClasses(cell.label, cell.isTentativeLineup)}`}
@@ -89,6 +94,21 @@ function renderCellContent(cell: AvailabilityCell | undefined) {
       {cell.label}
     </span>
   );
+  if (cell.status === 'assigned' && isBallProvider) {
+    return (
+      <span className="inline-flex flex-col items-center gap-0.5 print:gap-0">
+        {pill}
+        <span
+          title="Use your balls (Home game)"
+          className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1 py-0 text-[9px] font-bold leading-tight whitespace-nowrap print:px-1 print:py-0 print:text-[7.5px]"
+        >
+          <CircleDot className="h-2.5 w-2.5 shrink-0 print:h-2 print:w-2" />
+          <span>Ball</span>
+        </span>
+      </span>
+    );
+  }
+  return pill;
 }
 
 export function ScheduleTable({ schedule }: ScheduleTableProps) {
@@ -105,6 +125,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
   }
 
   const matches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+  const ballPlan = computeScheduleBallPlan(schedule);
 
   const hasHalves =
     matches.some((m) => m.half === 'first') &&
@@ -307,6 +328,71 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 ))}
               </tr>
 
+              {/* Balls (Home vs Away) */}
+              {ballPlan.hasHomeOrAway && (
+                <tr className="border-b border-stone-200 bg-white">
+                  <th
+                    colSpan={2}
+                    className="sticky left-0 z-20 bg-white border-r border-stone-200 sticky-col-shadow"
+                  />
+                  <th
+                    colSpan={3}
+                    className="bg-white px-3 py-1.5 text-right font-semibold text-stone-500 text-[11px] border-r-2 border-stone-300"
+                  >
+                    Balls
+                  </th>
+                  {matches.map((match) => {
+                    const mPlan = ballPlan.byMatchCol[match.colIndex];
+                    return (
+                      <td
+                        key={match.colIndex}
+                        className={`px-1.5 py-1.5 text-center align-top last:border-r-0 ${
+                          match.isTentativeMatch
+                            ? 'bg-gray-200/80 border-r border-gray-300/70'
+                            : 'border-r border-stone-100'
+                        }`}
+                      >
+                        {match.isBye ? (
+                          <span className="text-stone-300">—</span>
+                        ) : match.venueType === 'away' ? (
+                          <div
+                            title="Away game — opponent provides balls (do not use our balls)"
+                            className="inline-flex flex-col items-center gap-0.5"
+                          >
+                            <span className="rounded bg-slate-100 border border-slate-300 text-slate-700 px-1.5 py-0 text-[9.5px] font-bold whitespace-nowrap print:text-[7.5px] print:px-1">
+                              Opp balls
+                            </span>
+                            <span className="text-[9px] text-slate-500 leading-tight whitespace-nowrap print:text-[7px]">
+                              Don&apos;t use ours
+                            </span>
+                          </div>
+                        ) : match.venueType === 'home' ? (
+                          <div className="inline-flex flex-col items-center gap-0.5">
+                            <span className="rounded bg-emerald-50 border border-emerald-200 text-emerald-800 px-1.5 py-0 text-[9.5px] font-bold whitespace-nowrap print:text-[7.5px] print:px-1">
+                              Our balls
+                            </span>
+                            {ballPlan.hasBallsData && mPlan && mPlan.providers.length > 0 && (
+                              <span className="text-[9px] font-semibold text-stone-700 leading-tight max-w-[104px] print:max-w-none print:text-[7px]">
+                                {mPlan.providers.map((p) => getFirstName(p.playerName)).join(', ')}
+                              </span>
+                            )}
+                            {ballPlan.hasBallsData &&
+                              mPlan &&
+                              mPlan.courtsNeedingBalls.length > 0 && (
+                                <span className="rounded bg-amber-50 border border-amber-200 text-amber-800 px-1 py-0 text-[8.5px] font-bold leading-tight whitespace-nowrap print:text-[7px]">
+                                  +{mPlan.courtsNeedingBalls.length} needed
+                                </span>
+                              )}
+                          </div>
+                        ) : (
+                          <span className="text-stone-300">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              )}
+
               {/* Roster & Games Column Headers */}
               <tr className="border-t-2 border-stone-300 bg-stone-50">
                 <th
@@ -441,6 +527,10 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                       </td>
                       {matches.map((match) => {
                         const cell = player.cells[match.colIndex];
+                        const isBallProvider = Boolean(
+                          match.venueType === 'home' &&
+                            ballPlan.byMatchCol[match.colIndex]?.providersByPlayerId[player.id]
+                        );
                         return (
                           <td
                             key={match.colIndex}
@@ -450,7 +540,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                                 : 'border-stone-100'
                             } ${getLineCellTintClass(cell, match.isTentativeMatch)}`}
                           >
-                            {renderCellContent(cell)}
+                            {renderCellContent(cell, isBallProvider)}
                           </td>
                         );
                       })}
@@ -488,6 +578,15 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
             <span>{item.text}</span>
           </span>
         ))}
+        {ballPlan.hasHomeOrAway && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1 py-0.2 text-[10px] font-bold leading-tight">
+              <CircleDot className="h-2.5 w-2.5 shrink-0" />
+              <span>Ball</span>
+            </span>
+            <span>= Use your balls (Home only; Away = opponent provides)</span>
+          </span>
+        )}
       </div>
     </div>
   );

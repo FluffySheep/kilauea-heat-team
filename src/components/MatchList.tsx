@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, CircleDot } from 'lucide-react';
 import type { ParsedSchedule, PlayerRow } from '../types/schedule';
 import {
   getAssignedLineNumber,
@@ -11,6 +11,10 @@ import {
   formatRating,
   inferMaxCombinedRating,
 } from '../lib/mixedDoubles';
+import {
+  computeScheduleBallPlan,
+  type PlayerBallUseAssignment,
+} from '../lib/ballAssignments';
 
 interface MatchListProps {
   schedule: ParsedSchedule;
@@ -44,6 +48,7 @@ function getAssignedTextClass(label: string): string {
 
 export function MatchList({ schedule }: MatchListProps) {
   const matches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+  const ballPlan = computeScheduleBallPlan(schedule);
   const defaultExpanded =
     matches.find((m) => m.isNext)?.colIndex ?? matches[0]?.colIndex ?? -1;
   const [expanded, setExpanded] = useState<Record<number, boolean>>({ [defaultExpanded]: true });
@@ -61,6 +66,7 @@ export function MatchList({ schedule }: MatchListProps) {
       {matches.map((match) => {
         const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
         const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
+        const matchBallPlan = ballPlan.byMatchCol[match.colIndex];
         const isOpen = Boolean(expanded[match.colIndex]);
         const hasLineIssue = analysis.hasAssignedLineup
           ? analysis.assignedHasErrors
@@ -116,6 +122,16 @@ export function MatchList({ schedule }: MatchListProps) {
                     {match.hasScheduleChange && (
                       <span className="rounded bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
                         Schedule Change
+                      </span>
+                    )}
+                    {!match.isBye && match.venueType === 'home' && (
+                      <span className="rounded bg-emerald-50 border border-emerald-200 text-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold">
+                        Home · Our Balls
+                      </span>
+                    )}
+                    {!match.isBye && match.venueType === 'away' && (
+                      <span className="rounded bg-slate-100 border border-slate-300 text-slate-700 px-1.5 py-0.5 text-[10px] font-semibold">
+                        Away · Opp Balls
                       </span>
                     )}
                   </div>
@@ -199,6 +215,45 @@ export function MatchList({ schedule }: MatchListProps) {
                 )}
               </div>
 
+              {!match.isBye && match.venueType === 'away' && (
+                <div className="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-700">
+                  Away game — opponent provides balls (do not use ours)
+                </div>
+              )}
+
+              {!match.isBye && match.venueType === 'home' && (
+                <div
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium flex flex-wrap items-center gap-x-2 gap-y-1 ${
+                    matchBallPlan &&
+                    matchBallPlan.providers.length === 0 &&
+                    matchBallPlan.courtsNeedingBalls.length > 0
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-lime-50 border-lime-200 text-emerald-900'
+                  }`}
+                >
+                  {matchBallPlan && matchBallPlan.providers.length > 0 ? (
+                    <>
+                      <span>
+                        <strong>Use balls:</strong>{' '}
+                        {matchBallPlan.providers.map((p) => p.playerName).join(', ')}
+                      </span>
+                      {matchBallPlan.courtsNeedingBalls.length > 0 && (
+                        <span className="text-amber-800 font-semibold">
+                          · Needs balls: {matchBallPlan.courtsNeedingBalls.join(', ')}
+                        </span>
+                      )}
+                    </>
+                  ) : matchBallPlan && matchBallPlan.courtsNeedingBalls.length > 0 ? (
+                    <span>
+                      <strong>Home</strong> — needs balls for{' '}
+                      {matchBallPlan.courtsNeedingBalls.join(', ')}
+                    </span>
+                  ) : (
+                    <span>Home game — our team provides balls</span>
+                  )}
+                </div>
+              )}
+
               {isOpen && (
                 <div className="mt-3 pt-3 border-t border-stone-100 space-y-3">
                   {analysis.hasAssignedLineup && (
@@ -206,28 +261,60 @@ export function MatchList({ schedule }: MatchListProps) {
                       <p className="font-bold text-stone-500 uppercase tracking-wide text-[11px]">
                         Assigned Courts (≤ {limitLabel})
                       </p>
-                      {analysis.assignedLines.map((line) => (
-                        <div
-                          key={line.lineKey}
-                          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 ${
-                            line.isValid
-                              ? getAssignedCourtRowClasses(line.lineLabel)
-                              : 'bg-red-50 text-red-800'
-                          }`}
-                        >
-                          <span>
-                            <strong>{line.lineLabel}:</strong>{' '}
-                            {line.women[0]?.name ?? 'Missing W'} ({line.women[0]?.rank ?? '—'}) +{' '}
-                            {line.men[0]?.name ?? 'Missing M'} ({line.men[0]?.rank ?? '—'})
-                          </span>
-                          <span className="font-bold tabular-nums">
-                            {line.issue ??
-                              (line.combinedRating !== null
-                                ? formatRating(line.combinedRating)
-                                : '')}
-                          </span>
-                        </div>
-                      ))}
+                      {analysis.assignedLines.map((line) => {
+                        const courtPlan =
+                          match.venueType === 'home'
+                            ? matchBallPlan?.courts[line.lineKey]
+                            : undefined;
+                        const woman = line.women[0];
+                        const man = line.men[0];
+                        return (
+                          <div
+                            key={line.lineKey}
+                            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 ${
+                              line.isValid
+                                ? getAssignedCourtRowClasses(line.lineLabel)
+                                : 'bg-red-50 text-red-800'
+                            }`}
+                          >
+                            <span className="inline-flex flex-wrap items-center gap-1">
+                              <strong>{line.lineLabel}:</strong>
+                              <span>
+                                {woman?.name ?? 'Missing W'} ({woman?.rank ?? '—'})
+                              </span>
+                              {woman && courtPlan?.providerId === woman.id && (
+                                <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1.5 py-0 text-[10px] font-bold whitespace-nowrap">
+                                  <CircleDot className="h-2.5 w-2.5 shrink-0" />
+                                  <span>Use balls</span>
+                                </span>
+                              )}
+                              <span>+</span>
+                              <span>
+                                {man?.name ?? 'Missing M'} ({man?.rank ?? '—'})
+                              </span>
+                              {man && courtPlan?.providerId === man.id && (
+                                <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1.5 py-0 text-[10px] font-bold whitespace-nowrap">
+                                  <CircleDot className="h-2.5 w-2.5 shrink-0" />
+                                  <span>Use balls</span>
+                                </span>
+                              )}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 font-bold tabular-nums">
+                              <span>
+                                {line.issue ??
+                                  (line.combinedRating !== null
+                                    ? formatRating(line.combinedRating)
+                                    : '')}
+                              </span>
+                              {courtPlan?.needsBalls && (
+                                <span className="rounded bg-amber-100 border border-amber-300 text-amber-900 px-1.5 py-0 text-[10px] font-bold whitespace-nowrap">
+                                  Needs balls
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -238,8 +325,22 @@ export function MatchList({ schedule }: MatchListProps) {
                   )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <CompactRosterGroup title="Women" players={women} colIndex={match.colIndex} />
-                    <CompactRosterGroup title="Men" players={men} colIndex={match.colIndex} />
+                    <CompactRosterGroup
+                      title="Women"
+                      players={women}
+                      colIndex={match.colIndex}
+                      providersByPlayerId={
+                        match.venueType === 'home' ? matchBallPlan?.providersByPlayerId : undefined
+                      }
+                    />
+                    <CompactRosterGroup
+                      title="Men"
+                      players={men}
+                      colIndex={match.colIndex}
+                      providersByPlayerId={
+                        match.venueType === 'home' ? matchBallPlan?.providersByPlayerId : undefined
+                      }
+                    />
                   </div>
                 </div>
               )}
@@ -282,10 +383,12 @@ function CompactRosterGroup({
   title,
   players,
   colIndex,
+  providersByPlayerId,
 }: {
   title: string;
   players: PlayerRow[];
   colIndex: number;
+  providersByPlayerId?: Record<string, PlayerBallUseAssignment>;
 }) {
   return (
     <div className="rounded-lg border border-stone-200/80 overflow-hidden">
@@ -298,6 +401,7 @@ function CompactRosterGroup({
       <ul className="divide-y divide-stone-100 bg-white">
         {players.map((p) => {
           const cell = p.cells[colIndex];
+          const isBallProvider = Boolean(providersByPlayerId?.[p.id]);
           return (
             <li key={p.id} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -310,33 +414,44 @@ function CompactRosterGroup({
                   {p.firstHalfMatches}/{p.secondHalfMatches} ({p.scheduledMatches})
                 </span>
               </div>
-              {cell?.status === 'tentative' ? (
-                <span
-                  title="Questionable / Tentative"
-                  className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 text-[11px] font-bold shrink-0"
-                >
-                  {cell.label}
-                </span>
-              ) : cell?.isTentativeLineup ? (
-                <span
-                  title="Tentative lineup"
-                  className={`rounded border border-dashed px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${getAssignedTextClass(cell.label)} border-current/50 bg-stone-50`}
-                >
-                  {cell.label}
-                </span>
-              ) : (
-                <span
-                  className={`font-semibold shrink-0 ${
-                    cell?.status === 'unavailable'
-                      ? 'text-red-600'
-                      : cell?.status === 'assigned'
-                        ? getAssignedTextClass(cell.label)
-                        : 'text-stone-400 font-normal'
-                  }`}
-                >
-                  {cell?.label || 'Avail'}
-                </span>
-              )}
+              <div className="flex items-center gap-1 shrink-0">
+                {isBallProvider && (
+                  <span
+                    title="Use your balls (Home game)"
+                    className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1 py-0 text-[9.5px] font-bold leading-tight whitespace-nowrap"
+                  >
+                    <CircleDot className="h-2.5 w-2.5 shrink-0" />
+                    <span>Use ball</span>
+                  </span>
+                )}
+                {cell?.status === 'tentative' ? (
+                  <span
+                    title="Questionable / Tentative"
+                    className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1.5 py-0.5 text-[11px] font-bold shrink-0"
+                  >
+                    {cell.label}
+                  </span>
+                ) : cell?.isTentativeLineup ? (
+                  <span
+                    title="Tentative lineup"
+                    className={`rounded border border-dashed px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${getAssignedTextClass(cell.label)} border-current/50 bg-stone-50`}
+                  >
+                    {cell.label}
+                  </span>
+                ) : (
+                  <span
+                    className={`font-semibold shrink-0 ${
+                      cell?.status === 'unavailable'
+                        ? 'text-red-600'
+                        : cell?.status === 'assigned'
+                          ? getAssignedTextClass(cell.label)
+                          : 'text-stone-400 font-normal'
+                    }`}
+                  >
+                    {cell?.label || 'Avail'}
+                  </span>
+                )}
+              </div>
             </li>
           );
         })}

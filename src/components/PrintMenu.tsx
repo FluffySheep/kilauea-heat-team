@@ -31,7 +31,13 @@ function formatSelectionSubtitle(selectedMatches: MatchColumn[]): string {
       : match.vsTeam
         ? `vs ${match.vsTeam}`
         : 'Opponent TBD';
-    return `${datePart} · ${oppPart}`;
+    const venueTag =
+      !match.isBye && match.venueType === 'home'
+        ? ' (Home)'
+        : !match.isBye && match.venueType === 'away'
+          ? ' (Away)'
+          : '';
+    return `${datePart} · ${oppPart}${venueTag}`;
   }
   const first = selectedMatches[0];
   const last = selectedMatches[selectedMatches.length - 1];
@@ -233,8 +239,8 @@ export function PrintMenu({
               </span>
               <span className="block text-[11px] text-stone-500">
                 {effectiveWeeks > 1
-                  ? `${effectiveWeeks}-week image for group chats`
-                  : 'Image for group chats'}
+                  ? `${effectiveWeeks}-week lineup & balls left`
+                  : 'Lineup, who uses balls & balls left'}
               </span>
             </span>
             <Download className="h-3.5 w-3.5 text-stone-400 shrink-0" />
@@ -259,8 +265,8 @@ export function PrintMenu({
               </span>
               <span className="block text-[11px] text-stone-500">
                 {effectiveWeeks > 1
-                  ? `Portrait ${effectiveWeeks}-week lineup & balls`
-                  : '1-page portrait lineup & balls'}
+                  ? `Portrait ${effectiveWeeks}-week lineup & balls left`
+                  : 'Portrait lineup, who uses balls & balls left'}
               </span>
             </span>
           </button>
