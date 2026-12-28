@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyAvailabilityCell,
   getMatchAvailabilitySummary,
+  getVisibleScheduleMatches,
   isGreenHighlight,
   isYellowHighlight,
   parseBallsSheet,
@@ -433,5 +434,41 @@ describe('parseSchedulePayload', () => {
       secondHalfMatches: 0,
       scheduledMatches: 0,
     });
+  });
+
+  it('trims trailing unassigned BYE/Make-up/Playoff columns while keeping mid-season BYEs and assigned playoffs', () => {
+    const withPostSeason = {
+      updatedAt: '2026-12-27T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '31-Jan', '28-Feb', '7-Mar', '14-Mar', '21-Mar', '28-Mar'],
+        ['', '', 'Time', '9:30 AM', '', '9:30 AM', '', '', 'TBD', 'TBD'],
+        ['', '', 'Vs Team', 'Opp 1', 'BYE', 'Opp 8', 'BYE', 'BYE', 'Playoffs - Semis', 'Playoffs - Finals'],
+        ['', '', '', '', '', '', '', '', '', ''],
+        ['Rank', 'Name', '1H / 2H (Tot)', 'Park', '', 'Park', 'Make-up Deadline', '', 'TBD', 'TBD'],
+        ['3.0', 'Claire Santos', '1 / 1 (2)', 'Line 1', '', 'Line 1?', '', '', '', ''],
+      ],
+      backgrounds: Array.from({ length: 7 }, () => Array(10).fill('#ffffff')),
+    };
+
+    const parsed = parseSchedulePayload(withPostSeason, new Date('2026-12-27T20:00:00Z'));
+    expect(getVisibleScheduleMatches(parsed.matches, parsed.players).map((m) => m.dateLabel)).toEqual([
+      '3-Jan',
+      '31-Jan',
+      '28-Feb',
+    ]);
+
+    const withAssignedPlayoff = {
+      ...withPostSeason,
+      rows: withPostSeason.rows.map((row, idx) =>
+        idx === 6 ? [...row.slice(0, 8), 'Line 1', ''] : row
+      ),
+    };
+    const parsedAssigned = parseSchedulePayload(withAssignedPlayoff, new Date('2026-12-27T20:00:00Z'));
+    expect(
+      getVisibleScheduleMatches(parsedAssigned.matches, parsedAssigned.players).map((m) => m.dateLabel)
+    ).toEqual(['3-Jan', '31-Jan', '28-Feb', '7-Mar', '14-Mar', '21-Mar']);
   });
 });

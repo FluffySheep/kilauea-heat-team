@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { ParsedSchedule, PlayerRow } from '../types/schedule';
-import { getAssignedLineNumber, getMatchAvailabilitySummary } from '../lib/sheetParser';
+import {
+  getAssignedLineNumber,
+  getMatchAvailabilitySummary,
+  getVisibleScheduleMatches,
+} from '../lib/sheetParser';
 import {
   analyzeMatchPairings,
   formatRating,
@@ -39,8 +43,9 @@ function getAssignedTextClass(label: string): string {
 }
 
 export function MatchList({ schedule }: MatchListProps) {
+  const matches = getVisibleScheduleMatches(schedule.matches, schedule.players);
   const defaultExpanded =
-    schedule.matches.find((m) => m.isNext)?.colIndex ?? schedule.matches[0]?.colIndex ?? -1;
+    matches.find((m) => m.isNext)?.colIndex ?? matches[0]?.colIndex ?? -1;
   const [expanded, setExpanded] = useState<Record<number, boolean>>({ [defaultExpanded]: true });
 
   const women = schedule.players.filter((p) => p.group === 'women');
@@ -53,7 +58,7 @@ export function MatchList({ schedule }: MatchListProps) {
 
   return (
     <div className="space-y-3">
-      {schedule.matches.map((match) => {
+      {matches.map((match) => {
         const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
         const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
         const isOpen = Boolean(expanded[match.colIndex]);

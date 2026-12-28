@@ -1100,3 +1100,30 @@ export function getMatchAvailabilitySummary(
     assignedCount,
   };
 }
+
+/**
+ * Trims trailing post-season columns (BYEs, Make-up, and Playoffs after the last regular-season
+ * match) when no lineups are assigned in them, keeping the website schedule focused and printable.
+ */
+export function getVisibleScheduleMatches(
+  matches: MatchColumn[],
+  players: PlayerRow[]
+): MatchColumn[] {
+  const isPostSeasonSpacer = (match: MatchColumn): boolean =>
+    match.isBye || /\b(playoffs?|make[\s-]*up)\b/i.test(match.vsTeam);
+
+  const hasAssignedLineup = (colIndex: number): boolean =>
+    players.some((p) => p.cells[colIndex]?.status === 'assigned');
+
+  let end = matches.length;
+  while (end > 0) {
+    const tail = matches[end - 1];
+    if (isPostSeasonSpacer(tail) && !hasAssignedLineup(tail.colIndex)) {
+      end -= 1;
+    } else {
+      break;
+    }
+  }
+
+  return end === 0 ? matches : matches.slice(0, end);
+}

@@ -235,7 +235,7 @@ describe('Simplified schedule & waivers views', () => {
     ]);
   });
 
-  it('renders Games (1st Half/2nd Half/Total) headers, gray tentative columns, dashed tentative Line pills, and MatchList labels/styling', async () => {
+  it('renders Games (1st Half/2nd Half/Total) headers, gray tentative columns, dashed tentative Line pills, trims trailing March post-season columns, and styles MatchList', async () => {
     const user = userEvent.setup();
     const withTentativeAndHalves = {
       updatedAt: '2026-12-27T18:00:00Z',
@@ -243,18 +243,18 @@ describe('Simplified schedule & waivers views', () => {
       sheetName: 'Schedule',
       rows: [
         ['Sample 7.0 Mixed 18+ 2027'],
-        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan', '17-Jan', '24-Jan', '31-Jan', '7-Feb', '14-Feb', '21-Feb', '28-Feb'],
-        ['', '', 'Time', '9:30 AM', '12:30 PM', '8:00 AM', '9:30 AM', '', '9:30 AM', '1:30 PM', '12:30 PM', '9:30 AM'],
-        ['', '', 'Vs Team', 'Opp 1', 'Opp 2', 'Opp 3', 'Opp 4', 'BYE', 'Opp 5', 'Opp 6', 'Opp 7', 'Opp 8'],
-        ['', '', '', '', '', '', '', '', '', '', '', ''],
-        ['Rank', 'Name', '1H / 2H (Tot)', 'Park', 'Park', 'Park', 'Park', '', 'Park', 'Park', 'Park', 'Park'],
-        ['3.0', 'Claire Santos', '2 / 1 (3)', 'Line 1', '', 'Line 2', '', '', 'Line 1?', '', '', ''],
-        ['', '', '', '', '', '', '', '', '', '', '', ''],
-        ['4.0', 'Alex Rivera', '2 / 1 (3)', 'Line 1', 'Line 2', '', '', '', 'Line 1?', '', '', ''],
-        ['', '', '', '', '', '', '', '', '', '', '', ''],
-        ['Line #? = Tentative lineup (2nd Half: Feb 7–28)', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan', '17-Jan', '24-Jan', '31-Jan', '7-Feb', '14-Feb', '21-Feb', '28-Feb', '7-Mar', '14-Mar', '21-Mar', '28-Mar'],
+        ['', '', 'Time', '9:30 AM', '12:30 PM', '8:00 AM', '9:30 AM', '', '9:30 AM', '1:30 PM', '12:30 PM', '9:30 AM', '', '', 'TBD', 'TBD'],
+        ['', '', 'Vs Team', 'Opp 1', 'Opp 2', 'Opp 3', 'Opp 4', 'BYE', 'Opp 5', 'Opp 6', 'Opp 7', 'Opp 8', 'BYE', 'BYE', 'Playoffs - Semis', 'Playoffs - Finals'],
+        ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Rank', 'Name', '1H / 2H (Tot)', 'Park', 'Park', 'Park', 'Park', '', 'Park', 'Park', 'Park', 'Park', 'Make-up Deadline', '', 'TBD', 'TBD'],
+        ['3.0', 'Claire Santos', '2 / 1 (3)', 'Line 1', '', 'Line 2', '', '', 'Line 1?', '', '', '', '', '', '', ''],
+        ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['4.0', 'Alex Rivera', '2 / 1 (3)', 'Line 1', 'Line 2', '', '', '', 'Line 1?', '', '', '', '', '', '', ''],
+        ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Line #? = Tentative lineup (2nd Half: Feb 7–28)', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
       ],
-      backgrounds: Array.from({ length: 11 }, () => Array(12).fill('#ffffff')),
+      backgrounds: Array.from({ length: 11 }, () => Array(16).fill('#ffffff')),
     };
     const parsed = parseSchedulePayload(withTentativeAndHalves, new Date('2026-12-27T20:00:00Z'));
 
@@ -267,6 +267,14 @@ describe('Simplified schedule & waivers views', () => {
     const tentativeBanner = screen.getByText('2nd Half · Tentative');
     expect(tentativeBanner).toBeInTheDocument();
     expect(tentativeBanner).toHaveClass('bg-gray-300');
+    expect(screen.getByText('31-Jan')).toBeInTheDocument();
+    expect(screen.getByText('28-Feb')).toBeInTheDocument();
+    expect(screen.queryByText('7-Mar')).not.toBeInTheDocument();
+    expect(screen.queryByText('14-Mar')).not.toBeInTheDocument();
+    expect(screen.queryByText('21-Mar')).not.toBeInTheDocument();
+    expect(screen.queryByText('28-Mar')).not.toBeInTheDocument();
+    expect(screen.queryByText('Playoffs - Semis')).not.toBeInTheDocument();
+    expect(screen.queryByText('Playoffs - Finals')).not.toBeInTheDocument();
     const jan3Header = screen.getByText('3-Jan').closest('th');
     const feb7Header = screen.getByText('7-Feb').closest('th');
     expect(jan3Header).not.toHaveClass('bg-gray-200');
@@ -283,6 +291,14 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getAllByText('1st Half').length).toBeGreaterThanOrEqual(4);
     expect(screen.getByText('2nd Half · Tentative')).toBeInTheDocument();
     expect(screen.getAllByText('2nd Half').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText(/31-Jan/)).toBeInTheDocument();
+    expect(screen.getByText(/28-Feb/)).toBeInTheDocument();
+    expect(screen.queryByText(/7-Mar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/14-Mar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/21-Mar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/28-Mar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Playoffs - Semis/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Playoffs - Finals/)).not.toBeInTheDocument();
     expect(screen.getByText('L?')).toBeInTheDocument();
     const feb7Card = screen.getByText(/7-Feb/).closest('article');
     expect(feb7Card).toHaveClass('bg-gray-100/90');

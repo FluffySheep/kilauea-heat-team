@@ -1,6 +1,10 @@
 import { Fragment } from 'react';
 import type { AvailabilityCell, ParsedSchedule, PlayerRow, SeasonHalf } from '../types/schedule';
-import { getAssignedLineNumber, getMatchAvailabilitySummary } from '../lib/sheetParser';
+import {
+  getAssignedLineNumber,
+  getMatchAvailabilitySummary,
+  getVisibleScheduleMatches,
+} from '../lib/sheetParser';
 
 interface ScheduleTableProps {
   schedule: ParsedSchedule;
@@ -100,15 +104,17 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
     sections.push({ label: `Roster (${other.length})`, headerClass: 'bg-stone-100 text-stone-800', players: other });
   }
 
+  const matches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+
   const hasHalves =
-    schedule.matches.some((m) => m.half === 'first') &&
-    schedule.matches.some((m) => m.half === 'second');
-  const hasTentativeSecondHalf = schedule.matches.some(
+    matches.some((m) => m.half === 'first') &&
+    matches.some((m) => m.half === 'second');
+  const hasTentativeSecondHalf = matches.some(
     (m) => m.half === 'second' && m.isTentativeMatch
   );
 
   const halfGroups: { half: SeasonHalf; count: number; hasTentative: boolean }[] = [];
-  for (const match of schedule.matches) {
+  for (const match of matches) {
     const prev = halfGroups[halfGroups.length - 1];
     if (prev && prev.half === match.half) {
       prev.count += 1;
@@ -184,7 +190,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 >
                   Date
                 </th>
-                {schedule.matches.map((match) => (
+                {matches.map((match) => (
                   <th
                     key={match.colIndex}
                     className={`min-w-[94px] px-2 py-2 text-center font-bold tabular-nums last:border-r-0 ${
@@ -221,7 +227,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 >
                   Time
                 </th>
-                {schedule.matches.map((match) => (
+                {matches.map((match) => (
                   <td
                     key={match.colIndex}
                     className={`px-2 py-1.5 text-center tabular-nums last:border-r-0 ${
@@ -249,7 +255,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 >
                   Vs Team
                 </th>
-                {schedule.matches.map((match) => (
+                {matches.map((match) => (
                   <td
                     key={match.colIndex}
                     title={match.vsTeam}
@@ -282,7 +288,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 >
                   Location
                 </th>
-                {schedule.matches.map((match) => (
+                {matches.map((match) => (
                   <td
                     key={match.colIndex}
                     title={match.location}
@@ -321,7 +327,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                 >
                   Games
                 </th>
-                {schedule.matches.map((match) => (
+                {matches.map((match) => (
                   <th
                     key={match.colIndex}
                     rowSpan={2}
@@ -373,7 +379,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                     <td className="border-r border-stone-200/80" />
                     <td className="border-r border-stone-200/80" />
                     <td className="border-r-2 border-stone-300" />
-                    {schedule.matches.map((match) => {
+                    {matches.map((match) => {
                       const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
                       const countText = section.label.startsWith('Women')
                         ? `${summary.womenAvailable}/${summary.womenTotal}`
@@ -433,7 +439,7 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
                           {player.scheduledMatches}
                         </span>
                       </td>
-                      {schedule.matches.map((match) => {
+                      {matches.map((match) => {
                         const cell = player.cells[match.colIndex];
                         return (
                           <td
