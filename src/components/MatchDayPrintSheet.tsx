@@ -1,20 +1,17 @@
-import { Fragment } from 'react';
 import { CircleDot } from 'lucide-react';
 import type {
   MatchColumn,
   ParsedSchedule,
   PlayerGroup,
-  PlayerRow,
 } from '../types/schedule';
-import { getAssignedLineNumber, getMatchAvailabilitySummary } from '../lib/sheetParser';
 import { formatRating } from '../lib/mixedDoubles';
 import {
   buildMatchDayExportData,
-  type MatchDayExportData,
   type MatchDayLayout,
   type MatchDayPlayerWithBalls,
   type MatchDaySingleMatchData,
 } from '../lib/matchDayExport';
+import { ScheduleTable } from './ScheduleTable';
 
 interface MatchDayPrintSheetProps {
   schedule: ParsedSchedule;
@@ -105,10 +102,15 @@ export function MatchDayPrintSheet({
   const isMultiWeek = data.matches.length > 1;
 
   return (
-    <div className="space-y-3 text-stone-900">
+    <div className="space-y-3 print:space-y-1.5 text-stone-900">
       {/* Selected Weeks Grid Matrix */}
       {(layout === 'grid' || layout === 'both') && (
-        <SelectedWeeksGridTable data={data} />
+        <section
+          data-testid="print-selected-weeks-grid"
+          className="break-inside-avoid"
+        >
+          <ScheduleTable schedule={schedule} matches={targetMatches} />
+        </section>
       )}
 
       {/* Upcoming Match & Lineup Cards */}
@@ -212,217 +214,6 @@ export function MatchDayPrintSheet({
         )}
       </section>
     </div>
-  );
-}
-
-function SelectedWeeksGridTable({ data }: { data: MatchDayExportData }) {
-  const women = data.players.filter((p) => p.group === 'women');
-  const men = data.players.filter((p) => p.group === 'men');
-  const other = data.players.filter((p) => p.group === 'other');
-
-  const sections: { group: PlayerGroup; label: string; headerClass: string; players: PlayerRow[] }[] = [
-    { group: 'women', label: `Women (${women.length})`, headerClass: 'bg-rose-50 text-rose-900', players: women },
-    { group: 'men', label: `Men (${men.length})`, headerClass: 'bg-sky-50 text-sky-900', players: men },
-  ];
-  if (other.length > 0) {
-    sections.push({
-      group: 'other',
-      label: `Roster (${other.length})`,
-      headerClass: 'bg-stone-100 text-stone-800',
-      players: other,
-    });
-  }
-
-  return (
-    <section data-testid="print-selected-weeks-grid" className="space-y-1.5 break-inside-avoid">
-      <div className="rounded-lg border border-stone-300 bg-white overflow-hidden">
-        <table className="w-full border-collapse text-left print-schedule-table">
-          <thead>
-            <tr className="bg-stone-50 border-b border-stone-200">
-              <th className="w-10 text-center font-bold text-stone-500 border-r border-stone-200">
-                Rank
-              </th>
-              <th className="font-bold text-stone-700 border-r border-stone-200">
-                Name
-              </th>
-              <th
-                title="Total allotted games for the season"
-                className="w-12 text-center font-bold text-stone-600 border-r-2 border-stone-300"
-              >
-                Games
-              </th>
-              {data.matches.map(({ match }) => (
-                <th
-                  key={match.colIndex}
-                  className={`text-center font-bold tabular-nums border-r border-stone-200 last:border-r-0 ${
-                    match.changedFields.includes('Date')
-                      ? 'bg-[#fef08a] text-amber-950'
-                      : match.isNext
-                        ? 'bg-[#fff3ef] text-[#b83b24]'
-                        : 'text-stone-900'
-                  }`}
-                >
-                  <div>{match.weekdayLabel ? `${match.weekdayLabel}, ${match.dateLabel}` : match.dateLabel}</div>
-                </th>
-              ))}
-            </tr>
-            <tr className="border-b border-stone-100 bg-white">
-              <th colSpan={3} className="text-right font-semibold text-stone-400 border-r-2 border-stone-300">
-                Time
-              </th>
-              {data.matches.map(({ match }) => (
-                <td
-                  key={match.colIndex}
-                  className={`text-center tabular-nums border-r border-stone-100 last:border-r-0 ${
-                    match.changedFields.includes('Time') ? 'bg-[#fef08a] text-amber-950 font-semibold' : 'text-stone-700'
-                  }`}
-                >
-                  <div>{match.isBye ? 'BYE' : match.time || '—'}</div>
-                  {!match.isBye && match.venueType === 'home' && (
-                    <div className="text-[7.5px] font-bold uppercase text-emerald-700">Home · Our Balls</div>
-                  )}
-                  {!match.isBye && match.venueType === 'away' && (
-                    <div className="text-[7.5px] font-bold uppercase text-slate-600">Away · Opp Balls</div>
-                  )}
-                </td>
-              ))}
-            </tr>
-            <tr className="border-b border-stone-100 bg-white">
-              <th colSpan={3} className="text-right font-semibold text-stone-400 border-r-2 border-stone-300">
-                Vs Team
-              </th>
-              {data.matches.map(({ match }) => (
-                <td
-                  key={match.colIndex}
-                  className={`text-center border-r border-stone-100 last:border-r-0 ${
-                    match.changedFields.includes('Opponent')
-                      ? 'bg-[#fef08a] text-amber-950 font-semibold'
-                      : match.isBye
-                        ? 'text-stone-400'
-                        : 'text-stone-900 font-medium'
-                  }`}
-                >
-                  {match.isBye ? 'BYE' : match.vsTeam || '—'}
-                </td>
-              ))}
-            </tr>
-            <tr className="border-b border-stone-200 bg-[#e6f3f8]/70">
-              <th colSpan={3} className="text-right font-semibold text-sky-900 border-r-2 border-stone-300">
-                Location
-              </th>
-              {data.matches.map(({ match }) => (
-                <td
-                  key={match.colIndex}
-                  className={`text-center border-r border-sky-200/50 last:border-r-0 ${
-                    match.changedFields.includes('Location')
-                      ? 'bg-[#fef08a] text-amber-950 font-semibold'
-                      : 'text-sky-950'
-                  }`}
-                >
-                  {match.location || '—'}
-                </td>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {sections.map((section) => (
-              <Fragment key={section.label}>
-                <tr className={`border-y border-stone-200 ${section.headerClass}`}>
-                  <td colSpan={3} className="font-bold uppercase tracking-wide border-r-2 border-stone-300">
-                    {section.label}
-                  </td>
-                  {data.matches.map(({ match }) => {
-                    const summary = getMatchAvailabilitySummary(data.players, match.colIndex);
-                    const countText =
-                      section.group === 'women'
-                        ? `${summary.womenAvailable}/${summary.womenTotal}`
-                        : section.group === 'men'
-                          ? `${summary.menAvailable}/${summary.menTotal}`
-                          : '';
-                    return (
-                      <td key={match.colIndex} className="text-center font-semibold tabular-nums border-r border-black/5 last:border-r-0">
-                        {countText}
-                      </td>
-                    );
-                  })}
-                </tr>
-                {section.players.map((player) => (
-                  <tr key={player.id} className="border-b border-stone-100 last:border-b-0">
-                    <td className="text-center font-semibold text-stone-600 tabular-nums border-r border-stone-200">
-                      {player.rank || '—'}
-                    </td>
-                    <td className="font-medium text-stone-900 border-r border-stone-200 whitespace-nowrap">
-                      {player.name}
-                    </td>
-                    <td className="text-center font-bold text-stone-700 tabular-nums border-r-2 border-stone-300">
-                      {player.scheduledMatches}
-                    </td>
-                    {data.matches.map(({ match, ballPlan }) => {
-                      const cell = player.cells[match.colIndex];
-                      const isBallProvider =
-                        match.venueType === 'home' &&
-                        Boolean(ballPlan.providersByPlayerId[player.id]);
-                      return (
-                        <td
-                          key={match.colIndex}
-                          className={`text-center border-r border-stone-100 last:border-r-0 ${
-                            cell?.isScheduleChange
-                              ? 'bg-[#fef08a]'
-                              : match.isTentativeMatch
-                                ? 'bg-gray-100'
-                                : ''
-                          }`}
-                        >
-                          {!cell || (cell.status === 'available' && !cell.label) ? null : cell.status === 'unavailable' ? (
-                            <span className="inline-block rounded bg-red-50 text-red-700 px-1 py-0 text-[8.5px] font-bold">
-                              X
-                            </span>
-                          ) : cell.status === 'tentative' ? (
-                            <span className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1 py-0 text-[8.5px] font-bold">
-                              ?
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-0.5 justify-center whitespace-nowrap">
-                              <span
-                                className={`inline-block rounded px-1 py-0 text-[8.5px] font-semibold ${getLinePillClasses(
-                                  getAssignedLineNumber(cell.label),
-                                  Boolean(cell.isTentativeLineup)
-                                )}`}
-                              >
-                                {cell.label}
-                              </span>
-                              {isBallProvider && (
-                                <span className="inline-flex items-center rounded bg-lime-100 border border-lime-400 text-lime-900 px-0.5 py-0 text-[7px] font-bold">
-                                  Balls
-                                </span>
-                              )}
-                            </span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[8.5px] text-stone-600 px-0.5">
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block rounded bg-red-50 text-red-700 px-1 font-bold">X</span>
-          <span>Not available</span>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block rounded bg-amber-50 border border-amber-200 text-amber-800 px-1 font-bold">?</span>
-          <span>Questionable</span>
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block rounded bg-lime-100 border border-lime-400 text-lime-900 px-1 font-bold">Balls</span>
-          <span>Use balls (Home)</span>
-        </span>
-      </div>
-    </section>
   );
 }
 

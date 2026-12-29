@@ -124,6 +124,9 @@ export interface MatchDayExportData extends MatchDaySingleMatchData {
   captainName: string;
   generatedDateLabel: string;
   maxCombinedRating: number;
+  hasHalves: boolean;
+  hasTentativeSecondHalf: boolean;
+  hasHomeOrAway: boolean;
   players: PlayerRow[];
   matches: MatchDaySingleMatchData[];
   balls: MatchDayBallsSummary;
@@ -371,6 +374,15 @@ export function buildMatchDayExportData(
   const hasBallsData = schedule.balls.players.length > 0;
   const maxCombinedRating = inferMaxCombinedRating(schedule.title);
   const scheduleBallPlan = computeScheduleBallPlan(schedule);
+  const allVisibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+  const hasHalves =
+    (allVisibleMatches.some((m) => m.half === 'first') &&
+      allVisibleMatches.some((m) => m.half === 'second')) ||
+    targetMatches.some((m) => m.half === 'first' || m.half === 'second');
+  const hasTentativeSecondHalf = allVisibleMatches.some(
+    (m) => m.half === 'second' && m.isTentativeMatch
+  );
+  const hasHomeOrAway = scheduleBallPlan.hasHomeOrAway;
 
   const matchDataList = targetMatches.map((match) => {
     const ballPlan =
@@ -473,6 +485,9 @@ export function buildMatchDayExportData(
     captainName: schedule.captainName,
     generatedDateLabel: resolvedDateLabel,
     maxCombinedRating,
+    hasHalves,
+    hasTentativeSecondHalf,
+    hasHomeOrAway,
     players: schedule.players,
     ...firstMatchData,
     matches: matchDataList,

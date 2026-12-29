@@ -45,7 +45,7 @@
 /* Clean 1-page landscape print layout */
 @page {
   size: landscape;
-  margin: 0.35in;
+  margin: 0.25in;
 }
 
 @media print {
@@ -68,15 +68,15 @@
   .print-schedule-table {
     width: 100% !important;
     table-layout: auto !important;
-    font-size: 9px !important;
-    line-height: 1.2 !important;
+    font-size: 8.5px !important;
+    line-height: 1.15 !important;
   }
 
   .print-schedule-table th,
   .print-schedule-table td {
     position: static !important;
     min-width: 0 !important;
-    padding: 2.5px 4px !important;
+    padding: 1.5px 4px !important;
     border-color: #d6d3d1 !important;
   }
 
@@ -121,13 +121,13 @@
 
   .print-match-day-table {
     width: 100% !important;
-    font-size: 9.5px !important;
-    line-height: 1.25 !important;
+    font-size: 8.5px !important;
+    line-height: 1.15 !important;
   }
 
   .print-match-day-table th,
   .print-match-day-table td {
-    padding: 3px 6px !important;
+    padding: 2px 5px !important;
     border-color: #d6d3d1 !important;
   }
 

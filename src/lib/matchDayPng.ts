@@ -3,8 +3,10 @@ import type {
   ParsedSchedule,
   PlayerGroup,
   PlayerRow,
+  SeasonHalf,
 } from '../types/schedule';
 import { formatRating } from './mixedDoubles';
+import { getFirstName } from './ballAssignments';
 import { getAssignedLineNumber, getMatchAvailabilitySummary } from './sheetParser';
 import {
   buildMatchDayExportData,
@@ -1174,20 +1176,44 @@ function renderSelectedWeeksGrid(
   draw: boolean
 ): number {
   const rankW = 40;
-  const nameW = 148;
-  const gamesW = 46;
-  const leftColsW = rankW + nameW + gamesW;
+  const nameW = 144;
+  const firstHalfW = 46;
+  const secondHalfW = 48;
+  const totalW = 38;
+  const gamesColsW = firstHalfW + secondHalfW + totalW;
+  const leftColsW = rankW + nameW + gamesColsW;
   const matchCount = data.matches.length;
   const availW = Math.max(120, contentWidth - leftColsW);
   const colW = matchCount > 0 ? availW / matchCount : availW;
 
-  const dateRowH = 26;
-  const timeRowH = 24;
-  const oppRowH = 20;
-  const locRowH = 20;
-  const headerH = dateRowH + timeRowH + oppRowH + locRowH;
+  const halvesRowH = data.hasHalves ? 20 : 0;
+  const dateRowH = 30;
+  const timeRowH = 20;
+  const oppRowH = 22;
+  const locRowH = 22;
+  const ballsRowH = data.hasHomeOrAway ? 32 : 0;
+  const rosterTopRowH = 18;
+  const rosterSubRowH = 18;
+  const rosterHeaderH = rosterTopRowH + rosterSubRowH;
+  const metaHeaderH = halvesRowH + dateRowH + timeRowH + oppRowH + locRowH + ballsRowH;
+  const headerH = metaHeaderH + rosterHeaderH;
   const sectionRowH = 20;
-  const playerRowH = 24;
+  const playerRowH = 30;
+
+  const halfGroups: { half: SeasonHalf; count: number; hasTentative: boolean }[] = [];
+  for (const md of data.matches) {
+    const prev = halfGroups[halfGroups.length - 1];
+    if (prev && prev.half === md.match.half) {
+      prev.count += 1;
+      prev.hasTentative = prev.hasTentative || md.match.isTentativeMatch;
+    } else {
+      halfGroups.push({
+        half: md.match.half,
+        count: 1,
+        hasTentative: md.match.isTentativeMatch,
+      });
+    }
+  }
 
   const women = data.players.filter((p) => p.group === 'women');
   const men = data.players.filter((p) => p.group === 'men');
@@ -1218,32 +1244,117 @@ function renderSelectedWeeksGrid(
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(tableX, tableY, contentWidth, tableH);
 
-    // Date row
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(tableX, tableY, contentWidth, dateRowH);
-    ctx.font = font(9.5, 700);
-    ctx.fillStyle = '#78716c';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('Rank', tableX + rankW / 2, tableY + dateRowH / 2);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#44403c';
-    ctx.fillText('Name', tableX + rankW + 8, tableY + dateRowH / 2);
-    ctx.textAlign = 'center';
-    ctx.fillText('Games', tableX + rankW + nameW + gamesW / 2, tableY + dateRowH / 2);
+    let rowY = tableY;
+    const hBorders: number[] = [];
 
-    // Time / Opp / Loc row labels
+    // 1. Season Halves row
+    if (data.hasHalves) {
+      ctx.fillStyle = '#f5f5f4';
+      ctx.fillRect(tableX, rowY, leftColsW, halvesRowH);
+      ctx.font = font(8, 700);
+      ctx.fillStyle = '#78716c';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SEASON HALVES', tableX + leftColsW - 8, rowY + halvesRowH / 2);
+
+      let gx = tableX + leftColsW;
+      halfGroups.forEach((g, idx) => {
+        const gw = g.count * colW;
+        if (g.half === 'first') {
+          ctx.fillStyle = '#ecfdf5';
+          ctx.fillRect(gx, rowY, gw, halvesRowH);
+          ctx.font = font(8, 700);
+          ctx.fillStyle = '#064e3b';
+          ctx.textAlign = 'center';
+          ctx.fillText('1ST HALF', gx + gw / 2, rowY + halvesRowH / 2);
+        } else if (g.half === 'second') {
+          ctx.fillStyle = g.hasTentative ? '#d1d5db' : '#fffbeb';
+          ctx.fillRect(gx, rowY, gw, halvesRowH);
+          ctx.font = font(8, 700);
+          ctx.fillStyle = g.hasTentative ? '#1f2937' : '#78350f';
+          ctx.textAlign = 'center';
+          ctx.fillText(
+            g.hasTentative ? '2ND HALF · TENTATIVE' : '2ND HALF',
+            gx + gw / 2,
+            rowY + halvesRowH / 2
+          );
+        } else {
+          ctx.fillStyle = '#f5f5f4';
+          ctx.fillRect(gx, rowY, gw, halvesRowH);
+        }
+        if (idx > 0) {
+          ctx.strokeStyle = '#d6d3d1';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(gx, rowY);
+          ctx.lineTo(gx, rowY + halvesRowH);
+          ctx.stroke();
+        }
+        gx += gw;
+      });
+      rowY += halvesRowH;
+      hBorders.push(rowY);
+    }
+
+    // 2. Date row
+    const dateY = rowY;
+    ctx.fillStyle = '#fafaf9';
+    ctx.fillRect(tableX, dateY, leftColsW, dateRowH);
+    ctx.font = font(9, 600);
+    ctx.fillStyle = '#78716c';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Date', tableX + leftColsW - 8, dateY + dateRowH / 2);
+    rowY += dateRowH;
+    hBorders.push(rowY);
+
+    // 3. Time row
+    const timeY = rowY;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(tableX, timeY, leftColsW, timeRowH);
     ctx.font = font(9, 600);
     ctx.fillStyle = '#a8a29e';
     ctx.textAlign = 'right';
-    ctx.fillText('Time', tableX + leftColsW - 8, tableY + dateRowH + timeRowH / 2);
-    ctx.fillText('Vs Team', tableX + leftColsW - 8, tableY + dateRowH + timeRowH + oppRowH / 2);
+    ctx.fillText('Time', tableX + leftColsW - 8, timeY + timeRowH / 2);
+    rowY += timeRowH;
+    hBorders.push(rowY);
 
+    // 4. Vs Team row
+    const oppY = rowY;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(tableX, oppY, leftColsW, oppRowH);
+    ctx.font = font(9, 600);
+    ctx.fillStyle = '#a8a29e';
+    ctx.textAlign = 'right';
+    ctx.fillText('Vs Team', tableX + leftColsW - 8, oppY + oppRowH / 2);
+    rowY += oppRowH;
+    hBorders.push(rowY);
+
+    // 5. Location row
+    const locY = rowY;
     ctx.fillStyle = '#e6f3f8';
-    ctx.fillRect(tableX, tableY + dateRowH + timeRowH + oppRowH, contentWidth, locRowH);
+    ctx.fillRect(tableX, locY, contentWidth, locRowH);
+    ctx.font = font(9, 600);
     ctx.fillStyle = '#0c4a6e';
-    ctx.fillText('Location', tableX + leftColsW - 8, tableY + dateRowH + timeRowH + oppRowH + locRowH / 2);
+    ctx.textAlign = 'right';
+    ctx.fillText('Location', tableX + leftColsW - 8, locY + locRowH / 2);
+    rowY += locRowH;
+    hBorders.push(rowY);
 
+    // 6. Balls row
+    const ballsY = rowY;
+    if (data.hasHomeOrAway) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(tableX, ballsY, leftColsW, ballsRowH);
+      ctx.font = font(9, 600);
+      ctx.fillStyle = '#78716c';
+      ctx.textAlign = 'right';
+      ctx.fillText('Balls', tableX + leftColsW - 8, ballsY + ballsRowH / 2);
+      rowY += ballsRowH;
+      hBorders.push(rowY);
+    }
+
+    // Per-match metadata cells
     data.matches.forEach((matchData, idx) => {
       const m = matchData.match;
       const cx = tableX + leftColsW + idx * colW;
@@ -1258,77 +1369,220 @@ function renderSelectedWeeksGrid(
             ? '#e5e7eb'
             : '#fafaf9';
       ctx.fillStyle = dateBg;
-      ctx.fillRect(cx, tableY, colW, dateRowH);
+      ctx.fillRect(cx, dateY, colW, dateRowH);
       ctx.font = font(9.5, 800);
       ctx.fillStyle = m.changedFields.includes('Date')
         ? '#451a03'
         : m.isNext
           ? '#b83b24'
-          : '#1c1917';
+          : m.isTentativeMatch
+            ? '#1f2937'
+            : '#1c1917';
       ctx.textAlign = 'center';
-      ctx.fillText(
-        m.weekdayLabel ? `${m.weekdayLabel}, ${m.dateLabel}` : m.dateLabel,
-        midX,
-        tableY + dateRowH / 2
-      );
-
-      // Time + Home/Away cell
-      const timeBg = m.changedFields.includes('Time') ? '#fef08a' : '#ffffff';
-      ctx.fillStyle = timeBg;
-      ctx.fillRect(cx, tableY + dateRowH, colW, timeRowH);
-      const timeText = m.isBye ? 'BYE' : m.time || '—';
-      ctx.font = font(9, 600);
-      ctx.fillStyle = m.changedFields.includes('Time') ? '#451a03' : '#44403c';
-      if (!m.isBye && (m.venueType === 'home' || m.venueType === 'away')) {
-        ctx.fillText(timeText, midX, tableY + dateRowH + 8);
+      if (m.isNext || m.isTentativeMatch) {
+        ctx.fillText(m.dateLabel, midX, dateY + 11);
         ctx.font = font(7.5, 700);
-        ctx.fillStyle = m.venueType === 'home' ? '#047857' : '#475569';
-        ctx.fillText(
-          m.venueType === 'home' ? 'HOME · OUR BALLS' : 'AWAY · OPP BALLS',
-          midX,
-          tableY + dateRowH + 17.5
-        );
+        ctx.fillStyle = m.isNext ? '#b83b24' : '#4b5563';
+        ctx.fillText(m.isNext ? 'NEXT' : 'TENTATIVE', midX, dateY + 22);
       } else {
-        ctx.fillText(timeText, midX, tableY + dateRowH + timeRowH / 2);
+        ctx.fillText(m.dateLabel, midX, dateY + dateRowH / 2);
       }
 
-      // Opponent cell
-      const oppBg = m.changedFields.includes('Opponent') ? '#fef08a' : '#ffffff';
+      // Time cell
+      const timeBg = m.changedFields.includes('Time')
+        ? '#fef08a'
+        : m.isTentativeMatch
+          ? '#e5e7eb'
+          : '#ffffff';
+      ctx.fillStyle = timeBg;
+      ctx.fillRect(cx, timeY, colW, timeRowH);
+      ctx.font = font(9, m.changedFields.includes('Time') ? 700 : 500);
+      ctx.fillStyle = m.changedFields.includes('Time')
+        ? '#451a03'
+        : m.isTentativeMatch
+          ? '#374151'
+          : '#44403c';
+      ctx.fillText(m.isBye ? '—' : m.time || '—', midX, timeY + timeRowH / 2);
+
+      // Vs Team cell
+      const oppBg = m.changedFields.includes('Opponent')
+        ? '#fef08a'
+        : m.isTentativeMatch
+          ? '#e5e7eb'
+          : '#ffffff';
       ctx.fillStyle = oppBg;
-      ctx.fillRect(cx, tableY + dateRowH + timeRowH, colW, oppRowH);
-      ctx.font = font(8.5, 600);
-      ctx.fillStyle = m.isBye ? '#a8a29e' : '#1c1917';
-      const oppText = m.isBye ? 'BYE' : m.vsTeam || '—';
+      ctx.fillRect(cx, oppY, colW, oppRowH);
+      ctx.font = font(8.5, m.isBye ? 500 : 600);
+      ctx.fillStyle = m.changedFields.includes('Opponent')
+        ? '#451a03'
+        : m.isBye
+          ? '#a8a29e'
+          : m.isTentativeMatch
+            ? '#1f2937'
+            : '#1c1917';
       ctx.fillText(
-        truncateText(ctx, oppText, colW - 8),
+        truncateText(ctx, m.vsTeam || '—', colW - 8),
         midX,
-        tableY + dateRowH + timeRowH + oppRowH / 2
+        oppY + oppRowH / 2
       );
 
       // Location cell
-      const locBg = m.changedFields.includes('Location') ? '#fef08a' : '#e6f3f8';
+      const locBg = m.changedFields.includes('Location')
+        ? '#fef08a'
+        : m.isTentativeMatch
+          ? '#e5e7eb'
+          : '#e6f3f8';
       ctx.fillStyle = locBg;
-      ctx.fillRect(cx, tableY + dateRowH + timeRowH + oppRowH, colW, locRowH);
-      ctx.font = font(8, 500);
-      ctx.fillStyle = m.changedFields.includes('Location') ? '#451a03' : '#082f49';
+      ctx.fillRect(cx, locY, colW, locRowH);
+      ctx.font = font(8, m.changedFields.includes('Location') ? 700 : 500);
+      ctx.fillStyle = m.changedFields.includes('Location')
+        ? '#451a03'
+        : m.isTentativeMatch
+          ? '#1f2937'
+          : '#082f49';
       ctx.fillText(
         truncateText(ctx, m.location || '—', colW - 8),
         midX,
-        tableY + dateRowH + timeRowH + oppRowH + locRowH / 2
+        locY + locRowH / 2
       );
+
+      // Balls cell
+      if (data.hasHomeOrAway) {
+        ctx.fillStyle = m.isTentativeMatch ? '#e5e7eb' : '#ffffff';
+        ctx.fillRect(cx, ballsY, colW, ballsRowH);
+        if (m.isBye) {
+          ctx.font = font(8.5, 500);
+          ctx.fillStyle = '#d6d3d1';
+          ctx.fillText('—', midX, ballsY + ballsRowH / 2);
+        } else if (m.venueType === 'away') {
+          const pw = measurePillWidth(ctx, 'Opp balls', { fontSpec: font(7.5, 700), padX: 5 });
+          drawPill(ctx, midX - pw / 2, ballsY + 4, 'Opp balls', {
+            bg: '#f1f5f9',
+            borderColor: '#cbd5e1',
+            textColor: '#334155',
+            fontSpec: font(7.5, 700),
+            padX: 5,
+            height: 13,
+            radius: 3,
+            draw: true,
+          });
+          ctx.font = font(7, 500);
+          ctx.fillStyle = '#64748b';
+          ctx.textAlign = 'center';
+          ctx.fillText("Don't use ours", midX, ballsY + 23);
+        } else if (m.venueType === 'home') {
+          const pw = measurePillWidth(ctx, 'Our balls', { fontSpec: font(7.5, 700), padX: 5 });
+          drawPill(ctx, midX - pw / 2, ballsY + 4, 'Our balls', {
+            bg: '#ecfdf5',
+            borderColor: '#a7f3d0',
+            textColor: '#065f46',
+            fontSpec: font(7.5, 700),
+            padX: 5,
+            height: 13,
+            radius: 3,
+            draw: true,
+          });
+          const providersText = matchData.ballPlan.providers
+            .map((p) => getFirstName(p.playerName))
+            .join(', ');
+          if (providersText) {
+            ctx.font = font(7, 600);
+            ctx.fillStyle = '#44403c';
+            ctx.textAlign = 'center';
+            ctx.fillText(truncateText(ctx, providersText, colW - 6), midX, ballsY + 23);
+          } else if (matchData.ballPlan.courtsNeedingBalls.length > 0) {
+            ctx.font = font(7, 700);
+            ctx.fillStyle = '#92400e';
+            ctx.textAlign = 'center';
+            ctx.fillText(
+              `+${matchData.ballPlan.courtsNeedingBalls.length} needed`,
+              midX,
+              ballsY + 23
+            );
+          }
+        } else {
+          ctx.font = font(8.5, 500);
+          ctx.fillStyle = '#d6d3d1';
+          ctx.fillText('—', midX, ballsY + ballsRowH / 2);
+        }
+      }
     });
+
+    // 7. Two-row Roster & Games Header
+    const rhY = tableY + metaHeaderH;
+    const subY = rhY + rosterTopRowH;
+    ctx.fillStyle = '#f5f5f4';
+    ctx.fillRect(tableX, rhY, leftColsW, rosterHeaderH);
+    ctx.fillStyle = '#fafaf9';
+    ctx.fillRect(tableX + leftColsW, rhY, contentWidth - leftColsW, rosterHeaderH);
+    data.matches.forEach((md, idx) => {
+      if (md.match.isTentativeMatch) {
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillRect(tableX + leftColsW + idx * colW, rhY, colW, rosterHeaderH);
+      }
+    });
+
+    ctx.fillStyle = '#ecfdf5';
+    ctx.fillRect(tableX + rankW + nameW, subY, firstHalfW, rosterSubRowH);
+    ctx.fillStyle = data.hasTentativeSecondHalf ? '#e5e7eb' : '#fffbeb';
+    ctx.fillRect(tableX + rankW + nameW + firstHalfW, subY, secondHalfW, rosterSubRowH);
+    ctx.fillStyle = '#f5f5f4';
+    ctx.fillRect(
+      tableX + rankW + nameW + firstHalfW + secondHalfW,
+      subY,
+      totalW,
+      rosterSubRowH
+    );
+
+    ctx.font = font(9, 700);
+    ctx.fillStyle = '#57534e';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Rank', tableX + rankW / 2, rhY + rosterHeaderH - 9);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#44403c';
+    ctx.fillText('Name', tableX + rankW + 8, rhY + rosterHeaderH - 9);
+    ctx.textAlign = 'center';
+    ctx.font = font(8, 700);
+    ctx.fillStyle = '#57534e';
+    ctx.fillText('GAMES', tableX + rankW + nameW + gamesColsW / 2, rhY + rosterTopRowH / 2);
+
+    ctx.font = font(7.5, 700);
+    ctx.fillStyle = '#064e3b';
+    ctx.fillText('1st Half', tableX + rankW + nameW + firstHalfW / 2, subY + rosterSubRowH / 2);
+    ctx.fillStyle = data.hasTentativeSecondHalf ? '#1f2937' : '#78350f';
+    ctx.fillText(
+      '2nd Half',
+      tableX + rankW + nameW + firstHalfW + secondHalfW / 2,
+      subY + rosterSubRowH / 2
+    );
+    ctx.fillStyle = '#292524';
+    ctx.fillText(
+      'Total',
+      tableX + rankW + nameW + firstHalfW + secondHalfW + totalW / 2,
+      subY + rosterSubRowH / 2
+    );
 
     // Horizontal header borders
     ctx.strokeStyle = '#e7e5e4';
     ctx.lineWidth = 1;
-    [dateRowH, dateRowH + timeRowH, dateRowH + timeRowH + oppRowH].forEach((offset) => {
+    hBorders.forEach((by) => {
       ctx.beginPath();
-      ctx.moveTo(tableX, tableY + offset);
-      ctx.lineTo(tableX + contentWidth, tableY + offset);
+      ctx.moveTo(tableX, by);
+      ctx.lineTo(tableX + contentWidth, by);
       ctx.stroke();
     });
-    ctx.strokeStyle = '#d6d3d1';
+    ctx.strokeStyle = '#a8a29e';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
+    ctx.moveTo(tableX, rhY);
+    ctx.lineTo(tableX + contentWidth, rhY);
+    ctx.stroke();
+    ctx.strokeStyle = '#d6d3d1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(tableX + rankW + nameW, subY);
+    ctx.lineTo(tableX + leftColsW, subY);
     ctx.moveTo(tableX, tableY + headerH);
     ctx.lineTo(tableX + contentWidth, tableY + headerH);
     ctx.stroke();
@@ -1354,8 +1608,12 @@ function renderSelectedWeeksGrid(
               ? `${summary.menAvailable}/${summary.menTotal}`
               : '';
         if (countText) {
+          if (matchData.match.isTentativeMatch) {
+            ctx.fillStyle = '#e5e7eb';
+            ctx.fillRect(tableX + leftColsW + idx * colW, curY, colW, sectionRowH);
+          }
           ctx.font = font(8.5, 700);
-          ctx.fillStyle = colors.text;
+          ctx.fillStyle = matchData.match.isTentativeMatch ? '#374151' : colors.text;
           ctx.textAlign = 'center';
           ctx.fillText(
             countText,
@@ -1370,6 +1628,18 @@ function renderSelectedWeeksGrid(
       section.players.forEach((player) => {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(tableX, curY, contentWidth, playerRowH);
+
+        ctx.fillStyle = '#f0fdf4';
+        ctx.fillRect(tableX + rankW + nameW, curY, firstHalfW, playerRowH);
+        ctx.fillStyle = data.hasTentativeSecondHalf ? '#f3f4f6' : '#fffdf5';
+        ctx.fillRect(tableX + rankW + nameW + firstHalfW, curY, secondHalfW, playerRowH);
+        ctx.fillStyle = '#fafaf9';
+        ctx.fillRect(
+          tableX + rankW + nameW + firstHalfW + secondHalfW,
+          curY,
+          totalW,
+          playerRowH
+        );
 
         ctx.font = font(9, 600);
         ctx.fillStyle = '#57534e';
@@ -1386,12 +1656,27 @@ function renderSelectedWeeksGrid(
           curY + playerRowH / 2
         );
 
-        ctx.font = font(9, 700);
-        ctx.fillStyle = '#44403c';
+        ctx.font = font(9, 600);
+        ctx.fillStyle = player.firstHalfMatches > 0 ? '#292524' : '#d6d3d1';
         ctx.textAlign = 'center';
         ctx.fillText(
+          String(player.firstHalfMatches),
+          tableX + rankW + nameW + firstHalfW / 2,
+          curY + playerRowH / 2
+        );
+
+        ctx.fillStyle = player.secondHalfMatches > 0 ? '#292524' : '#d6d3d1';
+        ctx.fillText(
+          String(player.secondHalfMatches),
+          tableX + rankW + nameW + firstHalfW + secondHalfW / 2,
+          curY + playerRowH / 2
+        );
+
+        ctx.font = font(9, 700);
+        ctx.fillStyle = player.scheduledMatches > 0 ? '#1c1917' : '#a8a29e';
+        ctx.fillText(
           String(player.scheduledMatches),
-          tableX + rankW + nameW + gamesW / 2,
+          tableX + rankW + nameW + firstHalfW + secondHalfW + totalW / 2,
           curY + playerRowH / 2
         );
 
@@ -1403,11 +1688,16 @@ function renderSelectedWeeksGrid(
             matchData.match.venueType === 'home' &&
             Boolean(matchData.ballPlan.providersByPlayerId[player.id]);
 
+          const lineNum = cell?.status === 'assigned' ? getAssignedLineNumber(cell.label) : null;
           if (cell?.isScheduleChange) {
             ctx.fillStyle = '#fef08a';
             ctx.fillRect(cx, curY, colW, playerRowH);
           } else if (matchData.match.isTentativeMatch) {
-            ctx.fillStyle = '#f3f4f6';
+            ctx.fillStyle = '#e5e7eb';
+            ctx.fillRect(cx, curY, colW, playerRowH);
+          } else if (cell?.status === 'assigned') {
+            ctx.fillStyle =
+              lineNum === 1 ? '#f0fdf4' : lineNum === 2 ? '#eff6ff' : lineNum === 3 ? '#f5f3ff' : '#ecfdf5';
             ctx.fillRect(cx, curY, colW, playerRowH);
           }
 
@@ -1439,36 +1729,41 @@ function renderSelectedWeeksGrid(
               draw: true,
             });
           } else {
-            const lineNum = getAssignedLineNumber(cell.label);
             const palette = getLinePalette(lineNum, Boolean(cell.isTentativeLineup), true);
             const pillText = cell.label;
             const pw = measurePillWidth(ctx, pillText, { fontSpec: font(8, 700), padX: 6 });
-            const ballDotSpace = isBallProvider ? 10 : 0;
-            const totalW = pw + ballDotSpace;
-            const startPx = midX - totalW / 2;
+            const pillY = isBallProvider ? curY + 2 : curY + (playerRowH - 15) / 2;
 
-            drawPill(ctx, startPx, curY + (playerRowH - 15) / 2, pillText, {
+            drawPill(ctx, midX - pw / 2, pillY, pillText, {
               bg: palette.pillBg,
               textColor: palette.pillText,
               borderColor: palette.pillBorder,
               dash: cell.isTentativeLineup ? [3, 2] : undefined,
               fontSpec: font(8, 700),
               padX: 6,
-              height: 15,
+              height: 14,
               radius: 4,
               draw: true,
             });
 
             if (isBallProvider) {
-              ctx.fillStyle = '#65a30d';
-              ctx.beginPath();
-              ctx.arc(startPx + pw + 6, curY + playerRowH / 2, 3.2, 0, Math.PI * 2);
-              ctx.fill();
+              const bw = measurePillWidth(ctx, 'Ball', { fontSpec: font(7, 700), padX: 5 });
+              drawPill(ctx, midX - bw / 2, curY + 17, 'Ball', {
+                bg: '#ecfccb',
+                borderColor: '#a3e635',
+                textColor: '#365314',
+                fontSpec: font(7, 700),
+                padX: 5,
+                height: 11,
+                radius: 3,
+                draw: true,
+              });
             }
           }
         });
 
         ctx.strokeStyle = '#f5f5f4';
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(tableX, curY + playerRowH);
         ctx.lineTo(tableX + contentWidth, curY + playerRowH);
@@ -1481,17 +1776,26 @@ function renderSelectedWeeksGrid(
     ctx.strokeStyle = '#e7e5e4';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(tableX + rankW, tableY);
+    ctx.moveTo(tableX + rankW, rhY);
     ctx.lineTo(tableX + rankW, tableY + tableH);
-    ctx.moveTo(tableX + rankW + nameW, tableY);
+    ctx.moveTo(tableX + rankW + nameW, rhY);
     ctx.lineTo(tableX + rankW + nameW, tableY + tableH);
-    ctx.moveTo(tableX + leftColsW, tableY);
-    ctx.lineTo(tableX + leftColsW, tableY + tableH);
+    ctx.moveTo(tableX + rankW + nameW + firstHalfW, subY);
+    ctx.lineTo(tableX + rankW + nameW + firstHalfW, tableY + tableH);
+    ctx.moveTo(tableX + rankW + nameW + firstHalfW + secondHalfW, subY);
+    ctx.lineTo(tableX + rankW + nameW + firstHalfW + secondHalfW, tableY + tableH);
     for (let i = 1; i < matchCount; i++) {
       const vx = tableX + leftColsW + i * colW;
-      ctx.moveTo(vx, tableY);
+      ctx.moveTo(vx, dateY);
       ctx.lineTo(vx, tableY + tableH);
     }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#a8a29e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tableX + leftColsW, tableY);
+    ctx.lineTo(tableX + leftColsW, tableY + tableH);
     ctx.stroke();
 
     ctx.restore();
@@ -1504,7 +1808,6 @@ function renderSelectedWeeksGrid(
 
     // Compact legend below table
     const ly = tableY + tableH + 13;
-    ctx.font = font(8.5, 600);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let lx = tableX + 2;
@@ -1531,15 +1834,20 @@ function renderSelectedWeeksGrid(
       lx += ctx.measureText(lp.label).width + 14;
     });
 
-    // Lime ball dot legend
-    ctx.fillStyle = '#65a30d';
-    ctx.beginPath();
-    ctx.arc(lx + 4, ly, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    lx += 11;
+    const bw = drawPill(ctx, lx, ly - 7, 'Ball', {
+      bg: '#ecfccb',
+      borderColor: '#a3e635',
+      textColor: '#365314',
+      fontSpec: font(7.5, 700),
+      padX: 5,
+      height: 14,
+      radius: 3,
+      draw: true,
+    });
+    lx += bw + 4;
     ctx.fillStyle = '#57534e';
     ctx.font = font(8.5, 500);
-    ctx.fillText('Use balls (Home)', lx, ly);
+    ctx.fillText('Use your balls (Home only; Away = opponent provides)', lx, ly);
   }
 
   return tableH + legendH;
@@ -1737,8 +2045,8 @@ export function renderMatchDayCanvas(
   }
 
   const logicalWidth =
-    (layout === 'grid' || layout === 'both') && data.matches.length > 4
-      ? Math.max(LOGICAL_WIDTH, OUTER_PAD * 2 + 236 + data.matches.length * 116)
+    layout === 'grid' || layout === 'both'
+      ? Math.max(LOGICAL_WIDTH, OUTER_PAD * 2 + 316 + data.matches.length * 140)
       : LOGICAL_WIDTH;
 
   const logicalHeight = renderLayout(ctx, data, layout, logicalWidth, false, 0);

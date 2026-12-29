@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { CircleDot } from 'lucide-react';
-import type { AvailabilityCell, ParsedSchedule, PlayerRow, SeasonHalf } from '../types/schedule';
+import type { AvailabilityCell, MatchColumn, ParsedSchedule, PlayerRow, SeasonHalf } from '../types/schedule';
 import {
   getAssignedLineNumber,
   getMatchAvailabilitySummary,
@@ -10,6 +10,7 @@ import { computeScheduleBallPlan, getFirstName } from '../lib/ballAssignments';
 
 interface ScheduleTableProps {
   schedule: ParsedSchedule;
+  matches?: MatchColumn[];
 }
 
 function getLinePillClasses(label: string, isTentative = false): string {
@@ -111,7 +112,7 @@ function renderCellContent(
   return pill;
 }
 
-export function ScheduleTable({ schedule }: ScheduleTableProps) {
+export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableProps) {
   const women = schedule.players.filter((p) => p.group === 'women');
   const men = schedule.players.filter((p) => p.group === 'men');
   const other = schedule.players.filter((p) => p.group === 'other');
@@ -124,13 +125,15 @@ export function ScheduleTable({ schedule }: ScheduleTableProps) {
     sections.push({ label: `Roster (${other.length})`, headerClass: 'bg-stone-100 text-stone-800', players: other });
   }
 
-  const matches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+  const allVisibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+  const matches = propMatches ?? allVisibleMatches;
   const ballPlan = computeScheduleBallPlan(schedule);
 
   const hasHalves =
-    matches.some((m) => m.half === 'first') &&
-    matches.some((m) => m.half === 'second');
-  const hasTentativeSecondHalf = matches.some(
+    (allVisibleMatches.some((m) => m.half === 'first') &&
+      allVisibleMatches.some((m) => m.half === 'second')) ||
+    matches.some((m) => m.half === 'first' || m.half === 'second');
+  const hasTentativeSecondHalf = allVisibleMatches.some(
     (m) => m.half === 'second' && m.isTentativeMatch
   );
 
