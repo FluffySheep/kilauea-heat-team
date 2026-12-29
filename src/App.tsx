@@ -61,7 +61,7 @@ export function App() {
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('schedule');
   const [viewMode, setViewMode] = useState<ScheduleViewMode>(getDefaultView);
-  const [printMode, setPrintMode] = useState<'full' | 'next-match'>('full');
+  const [printMode, setPrintMode] = useState<'full' | 'full-list' | 'next-match'>('full');
   const [printWeeks, setPrintWeeks] = useState<number>(1);
   const [isExportingPng, setIsExportingPng] = useState<boolean>(false);
 
@@ -182,6 +182,11 @@ export function App() {
 
   const handlePrintFull = () => {
     flushSync(() => setPrintMode('full'));
+    window.print();
+  };
+
+  const handlePrintFullList = () => {
+    flushSync(() => setPrintMode('full-list'));
     window.print();
   };
 
@@ -310,6 +315,7 @@ export function App() {
               onChangeWeeks={setPrintWeeks}
               isExportingPng={isExportingPng}
               onPrintFull={handlePrintFull}
+              onPrintFullList={handlePrintFullList}
               onPrintNextMatch={handlePrintNextMatch}
               onDownloadNextMatchPng={() => void handleDownloadNextMatchPng()}
             />
@@ -351,20 +357,29 @@ export function App() {
         <div
           data-testid="print-schedule-section"
           className={
-            printMode === 'next-match'
+            printMode === 'full'
               ? activeTab === 'schedule' && viewMode === 'grid'
-                ? 'block print:hidden'
-                : 'hidden'
-              : activeTab === 'schedule' && viewMode === 'grid'
                 ? 'block'
                 : 'hidden print:block'
+              : activeTab === 'schedule' && viewMode === 'grid'
+                ? 'block print:hidden'
+                : 'hidden'
           }
         >
           <ScheduleTable schedule={schedule} />
         </div>
 
-        {activeTab === 'schedule' && viewMode === 'list' && (
-          <div className="print:hidden">
+        {((activeTab === 'schedule' && viewMode === 'list') || printMode === 'full-list') && (
+          <div
+            data-testid="print-list-section"
+            className={
+              printMode === 'full-list'
+                ? activeTab === 'schedule' && viewMode === 'list'
+                  ? 'block'
+                  : 'hidden print:block'
+                : 'block print:hidden'
+            }
+          >
             <MatchList schedule={schedule} />
           </div>
         )}

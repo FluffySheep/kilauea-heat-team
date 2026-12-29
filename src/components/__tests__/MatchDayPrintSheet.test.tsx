@@ -261,5 +261,40 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(screen.getByRole('menuitem', { name: /download png/i })).toBeDisabled();
     expect(screen.getByRole('menuitem', { name: /print \/ save pdf/i })).toBeDisabled();
     expect(screen.getByRole('menuitem', { name: /full schedule & checklist/i })).toBeEnabled();
+    expect(screen.getByRole('menuitem', { name: /full schedule \(list view\)/i })).toBeEnabled();
+  });
+
+  it('supports printing Full Season in either Grid or List view regardless of active view mode', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
+    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    render(<App />);
+    await user.type(screen.getByLabelText(/team passcode/i), 'secret');
+    await user.click(screen.getByRole('button', { name: /view team schedule/i }));
+
+    await screen.findByTestId('print-schedule-section');
+
+    // From Grid view, print List view
+    await user.click(screen.getByRole('button', { name: /print/i }));
+    await user.click(screen.getByRole('menuitem', { name: /full schedule \(list view\)/i }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('print-list-section')).toHaveClass('hidden', 'print:block');
+    expect(screen.getByTestId('print-schedule-section')).toHaveClass('block', 'print:hidden');
+    expect(screen.getByTestId('print-waivers-section')).toHaveClass('hidden', 'print:block');
+
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+
+    // Switch to List tab, then print Grid view
+    await user.click(screen.getByRole('button', { name: /^list$/i }));
+    await user.click(screen.getByRole('button', { name: /print/i }));
+    await user.click(screen.getByRole('menuitem', { name: /full schedule & checklist/i }));
+    expect(printSpy).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('print-schedule-section')).toHaveClass('hidden', 'print:block');
+    expect(screen.getByTestId('print-list-section')).toHaveClass('block', 'print:hidden');
+    expect(screen.getByTestId('print-waivers-section')).toHaveClass('hidden', 'print:block');
   });
 });

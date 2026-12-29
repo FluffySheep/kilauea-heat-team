@@ -3,7 +3,9 @@ import {
   ChevronDown,
   Download,
   FileText,
+  Grid3X3,
   Image,
+  List,
   Loader2,
   Printer,
 } from 'lucide-react';
@@ -15,6 +17,7 @@ interface PrintMenuProps {
   onChangeWeeks: (weeks: number) => void;
   isExportingPng: boolean;
   onPrintFull: () => void;
+  onPrintFullList: () => void;
   onPrintNextMatch: () => void;
   onDownloadNextMatchPng: () => void;
 }
@@ -50,6 +53,7 @@ export function PrintMenu({
   onChangeWeeks,
   isExportingPng,
   onPrintFull,
+  onPrintFullList,
   onPrintNextMatch,
   onDownloadNextMatchPng,
 }: PrintMenuProps) {
@@ -289,14 +293,36 @@ export function PrintMenu({
             className="w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-stone-50 cursor-pointer"
           >
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-stone-100 text-stone-700 shrink-0">
-              <Printer className="h-3.5 w-3.5" />
+              <Grid3X3 className="h-3.5 w-3.5" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-stone-900">
                 Full Schedule &amp; Checklist
               </span>
               <span className="block text-[11px] text-stone-500">
-                1-page landscape PDF / print
+                Grid matrix + checklist (1-page landscape)
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setIsOpen(false);
+              onPrintFullList();
+            }}
+            className="w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-stone-50 cursor-pointer"
+          >
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-stone-100 text-stone-700 shrink-0">
+              <List className="h-3.5 w-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-stone-900">
+                Full Schedule (List View)
+              </span>
+              <span className="block text-[11px] text-stone-500">
+                Match cards + assigned lineups
               </span>
             </span>
           </button>

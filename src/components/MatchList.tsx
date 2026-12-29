@@ -62,7 +62,8 @@ export function MatchList({ schedule }: MatchListProps) {
     setExpanded((prev) => ({ ...prev, [colIndex]: !prev[colIndex] }));
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 print:space-y-2">
+      <div className="space-y-3 print-match-list">
       {matches.map((match) => {
         const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
         const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
@@ -75,7 +76,7 @@ export function MatchList({ schedule }: MatchListProps) {
         return (
           <article
             key={match.colIndex}
-            className={`rounded-xl border overflow-hidden ${
+            className={`rounded-xl border overflow-hidden print:break-inside-avoid print:rounded-none print:border-stone-300 ${
               match.hasScheduleChange
                 ? 'border-amber-300 bg-white'
                 : match.isNext
@@ -85,7 +86,7 @@ export function MatchList({ schedule }: MatchListProps) {
                     : 'border-stone-200 bg-white'
             }`}
           >
-            <div className="p-4 space-y-2">
+            <div className="p-4 space-y-2 print:p-2.5 print:space-y-1.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -159,7 +160,7 @@ export function MatchList({ schedule }: MatchListProps) {
                   type="button"
                   onClick={() => toggle(match.colIndex)}
                   aria-expanded={isOpen}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50 shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50 shrink-0 cursor-pointer print:hidden"
                 >
                   <span>Roster</span>
                   {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -254,8 +255,14 @@ export function MatchList({ schedule }: MatchListProps) {
                 </div>
               )}
 
-              {isOpen && (
-                <div className="mt-3 pt-3 border-t border-stone-100 space-y-3">
+              {(isOpen || analysis.hasAssignedLineup) && (
+                <div
+                  className={
+                    isOpen
+                      ? 'mt-3 pt-3 border-t border-stone-100 space-y-3 print:mt-1.5 print:pt-1.5 print:space-y-1'
+                      : 'hidden print:block print:mt-1.5 print:pt-1.5 print:space-y-1 print:border-t print:border-stone-100'
+                  }
+                >
                   {analysis.hasAssignedLineup && (
                     <div className="space-y-1 text-xs">
                       <p className="font-bold text-stone-500 uppercase tracking-wide text-[11px]">
@@ -318,13 +325,14 @@ export function MatchList({ schedule }: MatchListProps) {
                     </div>
                   )}
 
-                  {!analysis.hasAssignedLineup && analysis.shortfallReason && !match.isBye && (
-                    <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  {isOpen && !analysis.hasAssignedLineup && analysis.shortfallReason && !match.isBye && (
+                    <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 print:hidden">
                       {analysis.shortfallReason}
                     </p>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {isOpen && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs print:hidden">
                     <CompactRosterGroup
                       title="Women"
                       players={women}
@@ -342,12 +350,14 @@ export function MatchList({ schedule }: MatchListProps) {
                       }
                     />
                   </div>
+                  )}
                 </div>
               )}
             </div>
           </article>
         );
       })}
+      </div>
 
       {/* Compact Legend */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-stone-500 px-1">
