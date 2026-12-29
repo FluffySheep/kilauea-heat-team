@@ -366,4 +366,32 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(within(gridSection).getByText('8, 9, 10')).toBeInTheDocument();
     expect(within(gridSection).getByText('2, 3, 4').closest('td')).toHaveClass('bg-[#fef08a]');
   });
+
+  it('renders warning indicator in MatchDayPrintSheet list layout for Line 3? ⚠️', () => {
+    const withWarningPayload: RawSheetPayload = {
+      updatedAt: '2026-12-29T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan'],
+        ['', '', 'Time', '9:30 AM'],
+        ['', '', 'Vs Team', 'Team Alpha'],
+        ['', '', '', ''],
+        ['', '', 'Location', 'Park A (Home)'],
+        ['Rank', 'Name', '1H / 2H (Tot)\nCourts', '8, 9, 10'],
+        ['3.5', 'Maya Tanaka', '', 'Line 3? ⚠️'],
+        ['', '', '', ''],
+        ['3.5', 'Daniel Cho', '', 'Line 3?'],
+      ],
+      backgrounds: Array.from({ length: 10 }, () => Array(4).fill('#ffffff')),
+      balls: null,
+    };
+    const parsed = parseSchedulePayload(withWarningPayload, new Date('2026-12-27T20:00:00Z'));
+
+    render(<MatchDayPrintSheet schedule={parsed} matches={parsed.matches} layout="list" />);
+    expect(screen.getByTitle('Unsure / backup ready')).toBeInTheDocument();
+    expect(screen.getByText('7.0')).toBeInTheDocument();
+    expect(screen.getByText('1/3 lines set')).toBeInTheDocument();
+  });
 });

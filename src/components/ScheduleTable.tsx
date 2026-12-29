@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { CheckCircle2, CircleDot, Clock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleDot, Clock } from 'lucide-react';
 import type {
   AvailabilityCell,
   MatchColumn,
@@ -106,25 +106,37 @@ function renderCellContent(
     </span>
   );
   const pillWithConfirmation =
-    cell.status === 'assigned' && (showConfirmationIcon || cell.isConfirmed) ? (
+    cell.status === 'assigned' && (showConfirmationIcon || cell.isConfirmed || cell.hasWarning) ? (
       <span className="inline-flex items-center gap-1 print:gap-0.5">
         {pill}
-        {cell.isConfirmed ? (
+        {(showConfirmationIcon || cell.isConfirmed) &&
+          (cell.isConfirmed ? (
+            <span
+              title="Confirmed playing"
+              className="inline-flex items-center text-emerald-600"
+            >
+              <CheckCircle2
+                className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5"
+                aria-hidden="true"
+              />
+            </span>
+          ) : (
+            <span
+              title="Pending confirmation"
+              className="inline-flex items-center text-amber-500 print:hidden"
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </span>
+          ))}
+        {cell.hasWarning && (
           <span
-            title="Confirmed playing"
-            className="inline-flex items-center text-emerald-600"
+            title="Unsure / backup ready"
+            className="inline-flex items-center text-amber-600"
           >
-            <CheckCircle2
+            <AlertTriangle
               className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5"
               aria-hidden="true"
             />
-          </span>
-        ) : (
-          <span
-            title="Pending confirmation"
-            className="inline-flex items-center text-amber-500 print:hidden"
-          >
-            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </span>
         )}
       </span>
@@ -177,6 +189,9 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
     const conf = confByMatchCol[m.colIndex];
     return Boolean(conf && conf.totalAssigned > 0 && (m.isNext || conf.confirmedCount > 0));
   });
+  const hasAnyWarningIcons = matches.some((m) =>
+    schedule.players.some((p) => Boolean(p.cells[m.colIndex]?.hasWarning))
+  );
 
   const hasHalves =
     (allVisibleMatches.some((m) => m.half === 'first') &&
@@ -623,6 +638,12 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
           <span className="inline-flex items-center gap-1.5 print:hidden">
             <Clock className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
             <span>= Pending confirmation</span>
+          </span>
+        )}
+        {hasAnyWarningIcons && (
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>= Unsure / backup ready</span>
           </span>
         )}
         {ballPlan.hasHomeOrAway && (

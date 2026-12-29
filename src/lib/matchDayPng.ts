@@ -324,7 +324,8 @@ function renderPlayerCourtSide(
   members: MatchDayPlayerWithBalls[],
   missingLabel: string,
   isProvider: boolean,
-  draw: boolean
+  draw: boolean,
+  hasWarning = false
 ): void {
   if (members.length === 0) {
     if (draw) {
@@ -343,10 +344,11 @@ function renderPlayerCourtSide(
     ? measurePillWidth(ctx, badgeText, { fontSpec: font(9, 700), padX: 6 })
     : 0;
   const gapAfterName = isProvider ? 6 : 0;
-  const nameText =
+  const baseNameText =
     members.length > 1
       ? members.map((m) => `${m.player.name}${m.player.rank ? ` (${m.player.rank})` : ''}`).join(', ')
       : `${first.player.name}${first.player.rank ? ` (${first.player.rank})` : ''}`;
+  const nameText = hasWarning ? `${baseNameText} ⚠` : baseNameText;
 
   const availNameW = Math.max(40, maxWidth - badgeW - gapAfterName);
   ctx.font = font(12, 600);
@@ -846,6 +848,13 @@ function renderMatchCard(
             line.men.some((m) => m.player.id === line.ballProviderId)
         );
 
+        const womanHasWarning = line.women.some((m) =>
+          Boolean(m.player.cells[match.colIndex]?.hasWarning)
+        );
+        const manHasWarning = line.men.some((m) =>
+          Boolean(m.player.cells[match.colIndex]?.hasWarning)
+        );
+
         renderPlayerCourtSide(
           ctx,
           playersX,
@@ -854,7 +863,8 @@ function renderMatchCard(
           line.women,
           'Missing W',
           womanIsProvider,
-          draw
+          draw,
+          womanHasWarning
         );
 
         if (draw) {
@@ -873,7 +883,8 @@ function renderMatchCard(
           line.men,
           'Missing M',
           manIsProvider,
-          draw
+          draw,
+          manHasWarning
         );
 
         if (draw) {
@@ -1753,7 +1764,7 @@ function renderSelectedWeeksGrid(
             });
           } else {
             const palette = getLinePalette(lineNum, Boolean(cell.isTentativeLineup), true);
-            const pillText = cell.label;
+            const pillText = cell.hasWarning ? `${cell.label} ⚠` : cell.label;
             const pw = measurePillWidth(ctx, pillText, { fontSpec: font(8, 700), padX: 6 });
             const pillY = isBallProvider ? curY + 2 : curY + (playerRowH - 15) / 2;
 

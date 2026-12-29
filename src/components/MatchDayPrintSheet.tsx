@@ -1,4 +1,4 @@
-import { CircleDot } from 'lucide-react';
+import { AlertTriangle, CircleDot } from 'lucide-react';
 import type {
   MatchColumn,
   ParsedSchedule,
@@ -473,6 +473,14 @@ function MatchLineupCard({
                                   )
                                   .join(', ')}
                               </span>
+                              {line.women.some((m) => m.player.cells[match.colIndex]?.hasWarning) && (
+                                <span
+                                  title="Unsure / backup ready"
+                                  className="inline-flex items-center rounded bg-amber-100 border border-amber-300 text-amber-900 px-1 py-0 text-[9px] font-bold"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                </span>
+                              )}
                               {isHome &&
                                 line.ballProviderId &&
                                 line.women.some((m) => m.player.id === line.ballProviderId) && (
@@ -498,6 +506,14 @@ function MatchLineupCard({
                                   )
                                   .join(', ')}
                               </span>
+                              {line.men.some((m) => m.player.cells[match.colIndex]?.hasWarning) && (
+                                <span
+                                  title="Unsure / backup ready"
+                                  className="inline-flex items-center rounded bg-amber-100 border border-amber-300 text-amber-900 px-1 py-0 text-[9px] font-bold"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                </span>
+                              )}
                               {isHome &&
                                 line.ballProviderId &&
                                 line.men.some((m) => m.player.id === line.ballProviderId) && (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, ChevronDown, ChevronUp, CircleDot, Clock } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, CircleDot, Clock } from 'lucide-react';
 import type { ParsedSchedule, PlayerRow } from '../types/schedule';
 import {
   formatCourtsLabel,
@@ -51,6 +51,9 @@ function getAssignedTextClass(label: string): string {
 export function MatchList({ schedule }: MatchListProps) {
   const matches = getVisibleScheduleMatches(schedule.matches, schedule.players);
   const ballPlan = computeScheduleBallPlan(schedule);
+  const hasAnyWarningIcons = matches.some((m) =>
+    schedule.players.some((p) => Boolean(p.cells[m.colIndex]?.hasWarning))
+  );
   const defaultExpanded =
     matches.find((m) => m.isNext)?.colIndex ?? matches[0]?.colIndex ?? -1;
   const [expanded, setExpanded] = useState<Record<number, boolean>>({ [defaultExpanded]: true });
@@ -345,6 +348,14 @@ export function MatchList({ schedule }: MatchListProps) {
                                     {woman.cells[match.colIndex]?.isConfirmed ? '✓' : 'Pending'}
                                   </span>
                                 )}
+                                {woman?.cells[match.colIndex]?.hasWarning && (
+                                  <span
+                                    title="Unsure / backup ready"
+                                    className="inline-flex items-center rounded bg-amber-100 text-amber-800 px-1 py-0 text-[9.5px] font-bold"
+                                  >
+                                    <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                  </span>
+                                )}
                               </span>
                               {woman && courtPlan?.providerId === woman.id && (
                                 <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1.5 py-0 text-[10px] font-bold whitespace-nowrap">
@@ -371,6 +382,14 @@ export function MatchList({ schedule }: MatchListProps) {
                                     }`}
                                   >
                                     {man.cells[match.colIndex]?.isConfirmed ? '✓' : 'Pending'}
+                                  </span>
+                                )}
+                                {man?.cells[match.colIndex]?.hasWarning && (
+                                  <span
+                                    title="Unsure / backup ready"
+                                    className="inline-flex items-center rounded bg-amber-100 text-amber-800 px-1 py-0 text-[9.5px] font-bold"
+                                  >
+                                    <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                                   </span>
                                 )}
                               </span>
@@ -465,6 +484,12 @@ export function MatchList({ schedule }: MatchListProps) {
             <span>{item.text}</span>
           </span>
         ))}
+        {hasAnyWarningIcons && (
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>= Unsure / backup ready</span>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -523,11 +548,21 @@ function CompactRosterGroup({
                     {cell.label}
                   </span>
                 ) : cell?.isTentativeLineup ? (
-                  <span
-                    title="Tentative lineup"
-                    className={`rounded border border-dashed px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${getAssignedTextClass(cell.label)} border-current/50 bg-stone-50`}
-                  >
-                    {cell.label}
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <span
+                      title="Tentative lineup"
+                      className={`rounded border border-dashed px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${getAssignedTextClass(cell.label)} border-current/50 bg-stone-50`}
+                    >
+                      {cell.label}
+                    </span>
+                    {cell.hasWarning && (
+                      <span
+                        title="Unsure / backup ready"
+                        className="inline-flex items-center text-amber-600"
+                      >
+                        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </span>
+                    )}
                   </span>
                 ) : (
                   <span
@@ -543,6 +578,14 @@ function CompactRosterGroup({
                     <span>{cell?.label || 'Avail'}</span>
                     {cell?.status === 'assigned' && cell.isConfirmed && (
                       <Check className="h-3 w-3 shrink-0 stroke-[3]" aria-hidden="true" />
+                    )}
+                    {cell?.status === 'assigned' && cell.hasWarning && (
+                      <span
+                        title="Unsure / backup ready"
+                        className="inline-flex items-center text-amber-600"
+                      >
+                        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </span>
                     )}
                   </span>
                 )}

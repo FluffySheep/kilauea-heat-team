@@ -48,6 +48,7 @@ export interface AvailabilityCell {
   isLineupHighlight: boolean;
   isTentativeLineup: boolean;
   isConfirmed: boolean;
+  hasWarning: boolean;
 }
 
 export interface MatchConfirmationSummary {

@@ -147,8 +147,29 @@ describe('classifyAvailabilityCell', () => {
       status: 'assigned',
       label: 'Line 1',
       isConfirmed: false,
+      hasWarning: false,
     });
     expect(classifyAvailabilityCell('X', '#ffffff').isConfirmed).toBe(false);
+  });
+
+  it('detects warning markers on assigned lineups and strips them from label', () => {
+    expect(classifyAvailabilityCell('Line 3? ⚠️', '#ffffff')).toMatchObject({
+      rawValue: 'Line 3? ⚠️',
+      status: 'assigned',
+      label: 'Line 3?',
+      isTentativeLineup: true,
+      isConfirmed: false,
+      hasWarning: true,
+    });
+    expect(classifyAvailabilityCell('Line 2 ⚠', '#ffffff')).toMatchObject({
+      rawValue: 'Line 2 ⚠',
+      status: 'assigned',
+      label: 'Line 2',
+      isTentativeLineup: false,
+      isConfirmed: false,
+      hasWarning: true,
+    });
+    expect(classifyAvailabilityCell('Line 1', '#ffffff').hasWarning).toBe(false);
   });
 });
 

@@ -172,6 +172,15 @@ export function stripConfirmationMarkers(raw: string): string {
     .trim();
 }
 
+export const WARNING_MARKER_REGEX = /⚠\uFE0F?/u;
+
+export function stripWarningMarkers(raw: string): string {
+  return (raw || '')
+    .replace(/⚠\uFE0F?/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function classifyAvailabilityCell(
   rawValue: string,
   bgHex: string
@@ -191,6 +200,7 @@ export function classifyAvailabilityCell(
       isLineupHighlight,
       isTentativeLineup: false,
       isConfirmed: false,
+      hasWarning: false,
     };
   }
 
@@ -228,6 +238,11 @@ export function classifyAvailabilityCell(
     label = stripConfirmationMarkers(trimmed) || 'Playing';
   }
 
+  const hasWarning = status === 'assigned' && WARNING_MARKER_REGEX.test(trimmed);
+  if (hasWarning) {
+    label = stripWarningMarkers(label) || 'Playing';
+  }
+
   const isTentativeLineup = status === 'assigned' && /\?$/.test(label);
 
   return {
@@ -239,6 +254,7 @@ export function classifyAvailabilityCell(
     isLineupHighlight,
     isTentativeLineup,
     isConfirmed,
+    hasWarning,
   };
 }
 
