@@ -381,4 +381,63 @@ describe('matchDayExport', () => {
     expect(fillTextCalls).toContain('24-Jan');
     expect(fillTextCalls).toContain('BYE');
   });
+
+  it('sets hasCourts and renders court numbers in both grid and list PNG layouts', () => {
+    const withCourtsPayload: RawSheetPayload = {
+      updatedAt: '2026-12-29T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan'],
+        ['', '', 'Time', '9:30 AM', '8:00 AM'],
+        ['', '', 'Vs Team', 'Team Alpha', 'Team Beta'],
+        ['', '', '', '', ''],
+        ['', '', 'Location', 'Park A (Home)', 'Park B (Away)'],
+        ['Rank', 'Name', '1H / 2H (Tot)\nCourts', '8, 9, 10', '2, 3, 4'],
+        ['3.5', 'Maya Tanaka', '', 'Line 1', ''],
+        ['', '', '', '', ''],
+        ['3.5', 'Daniel Cho', '', 'Line 1', ''],
+      ],
+      backgrounds: [
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        ['#ffffff', '#ffffff', '#ffffff', '#e6f3f8', '#e6f3f8'],
+        ['#b6dde8', '#b6dde8', '#b6dde8', '#b6dde8', '#fff2cc'],
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#f2dbdb'),
+        Array(5).fill('#ffffff'),
+      ],
+      balls: null,
+    };
+    const schedule = parseSchedulePayload(withCourtsPayload, new Date('2026-12-27T20:00:00Z'));
+    const data = buildMatchDayExportData(schedule, schedule.matches, 'Dec 29, 2026');
+    expect(data.hasCourts).toBe(true);
+
+    const { ctx: gridCtx, fillTextCalls: gridCalls } = createMockCanvas2dContext();
+    const { ctx: listCtx, fillTextCalls: listCalls } = createMockCanvas2dContext();
+    const realCreateElement = document.createElement.bind(document);
+    let idx = 0;
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = realCreateElement(tagName);
+      if (tagName.toLowerCase() === 'canvas') {
+        const chosen = idx === 0 ? gridCtx : listCtx;
+        idx += 1;
+        vi.spyOn(el as HTMLCanvasElement, 'getContext').mockReturnValue(chosen);
+      }
+      return el;
+    });
+
+    renderMatchDayCanvas(data, 'grid');
+    renderMatchDayCanvas(data, 'list');
+
+    expect(gridCalls).toContain('Courts');
+    expect(gridCalls).toContain('8, 9, 10');
+    expect(gridCalls).toContain('2, 3, 4');
+    expect(listCalls).toContain('Cts 8, 9, 10');
+    expect(listCalls).toContain('Cts 2, 3, 4');
+  });
 });

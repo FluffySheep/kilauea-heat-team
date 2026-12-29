@@ -478,4 +478,100 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getAllByTitle('Confirmed playing').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Line # ✓ = Confirmed playing')).toBeInTheDocument();
   });
+
+  it('renders Courts row in ScheduleTable and Cts badges in MatchList with yellow highlight, and omits when absent', () => {
+    const withoutCourts = parseSchedulePayload(
+      TEST_SCHEDULE_PAYLOAD,
+      new Date('2026-12-19T20:00:00Z')
+    );
+    const { unmount: unmountNoCourts } = render(<ScheduleTable schedule={withoutCourts} />);
+    expect(screen.queryByText('Courts')).not.toBeInTheDocument();
+    unmountNoCourts();
+
+    const withCourts = {
+      updatedAt: '2026-12-29T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan', '17-Jan'],
+        ['', '', 'Time', '9:30 AM', '', '8:00 AM'],
+        ['', '', 'Vs Team', 'Opp 1', 'BYE', 'Opp 2'],
+        ['', '', '', '', '', ''],
+        ['', '', 'Location', 'Park A (Home)', 'Moved to Sun 1/17', 'Park B (Away)'],
+        ['Rank', 'Name', '1H / 2H (Tot)\nCourts', '8, 9, 10', '', '2, 3, 4'],
+        ['3.0', 'Claire Santos', '1 / 0 (1)', 'Line 1', '', ''],
+        ['', '', '', '', '', ''],
+        ['4.0', 'Alex Rivera', '1 / 0 (1)', 'Line 1', '', ''],
+      ],
+      backgrounds: [
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        ['#ffffff', '#ffffff', '#ffffff', '#e6f3f8', '#fff2cc', '#fff2cc'],
+        ['#b6dde8', '#b6dde8', '#b6dde8', '#b6dde8', '#b6dde8', '#fff2cc'],
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#f2dbdb'),
+        Array(6).fill('#ffffff'),
+      ],
+    };
+    const parsedWithCourts = parseSchedulePayload(withCourts, new Date('2026-12-19T20:00:00Z'));
+
+    const { unmount: unmountGrid } = render(<ScheduleTable schedule={parsedWithCourts} />);
+    expect(screen.getByText('Courts')).toBeInTheDocument();
+    expect(screen.getByText('8, 9, 10')).toBeInTheDocument();
+    const changedCourtCell = screen.getByText('2, 3, 4').closest('td');
+    expect(changedCourtCell).toHaveClass('bg-[#fef08a]');
+    unmountGrid();
+
+    render(<MatchList schedule={parsedWithCourts} />);
+    expect(screen.getByText('Cts 8, 9, 10')).toBeInTheDocument();
+    expect(screen.getByText('Cts 2, 3, 4')).toHaveClass('bg-[#fef08a]');
+  });
+
+  it('renders warning icons and legend item for assigned cells with ⚠️ in ScheduleTable and MatchList', () => {
+    const withWarning = {
+      updatedAt: '2026-12-29T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan'],
+        ['', '', 'Time', '9:30 AM'],
+        ['', '', 'Vs Team', 'Opp 1'],
+        ['', '', '', ''],
+        ['', '', 'Location', 'Park A (Home)'],
+        ['Rank', 'Name', '1H / 2H (Tot)\nCourts', '8, 9, 10'],
+        ['3.5', 'Maya Tanaka', '1 / 0 (1)', 'Line 3? ⚠️'],
+        ['', '', '', ''],
+        ['3.5', 'Daniel Cho', '1 / 0 (1)', 'Line 3?'],
+      ],
+      backgrounds: [
+        Array(4).fill('#ffffff'),
+        Array(4).fill('#ffffff'),
+        Array(4).fill('#ffffff'),
+        Array(4).fill('#ffffff'),
+        Array(4).fill('#ffffff'),
+        ['#ffffff', '#ffffff', '#ffffff', '#e6f3f8'],
+        ['#b6dde8', '#b6dde8', '#b6dde8', '#b6dde8'],
+        Array(4).fill('#ffffff'),
+        Array(4).fill('#f2dbdb'),
+        Array(4).fill('#ffffff'),
+      ],
+    };
+    const parsed = parseSchedulePayload(withWarning, new Date('2026-12-19T20:00:00Z'));
+
+    const { unmount } = render(<ScheduleTable schedule={parsed} />);
+    expect(screen.getAllByText('Line 3?')).toHaveLength(2);
+    expect(screen.getAllByTitle('Unsure / backup ready')).toHaveLength(1);
+    expect(screen.getByText('= Unsure / backup ready')).toBeInTheDocument();
+    unmount();
+
+    render(<MatchList schedule={parsed} />);
+    expect(screen.getAllByTitle('Unsure / backup ready').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('= Unsure / backup ready')).toBeInTheDocument();
+    expect(screen.getByText('1/3 lines set')).toBeInTheDocument();
+  });
 });

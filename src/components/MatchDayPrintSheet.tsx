@@ -1,10 +1,11 @@
-import { CircleDot } from 'lucide-react';
+import { AlertTriangle, CircleDot } from 'lucide-react';
 import type {
   MatchColumn,
   ParsedSchedule,
   PlayerGroup,
 } from '../types/schedule';
 import { formatRating } from '../lib/mixedDoubles';
+import { formatCourtsLabel } from '../lib/sheetParser';
 import {
   buildMatchDayExportData,
   getGridMatchesWithInterveningByes,
@@ -358,6 +359,20 @@ function MatchLineupCard({
               >
                 {match.location || 'Location TBD'}
               </span>
+              {match.courts && (
+                <>
+                  <span className="text-stone-300">·</span>
+                  <span
+                    className={
+                      match.changedFields.includes('Courts')
+                        ? 'bg-[#fef08a] text-amber-950 font-semibold px-1 rounded whitespace-nowrap'
+                        : 'rounded bg-sky-50 border border-sky-200 text-sky-900 font-semibold px-1.5 py-0 text-[10px] whitespace-nowrap'
+                    }
+                  >
+                    {formatCourtsLabel(match.courts)}
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[9.5px] font-bold">
@@ -458,6 +473,14 @@ function MatchLineupCard({
                                   )
                                   .join(', ')}
                               </span>
+                              {line.women.some((m) => m.player.cells[match.colIndex]?.hasWarning) && (
+                                <span
+                                  title="Unsure / backup ready"
+                                  className="inline-flex items-center rounded bg-amber-100 border border-amber-300 text-amber-900 px-1 py-0 text-[9px] font-bold"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                </span>
+                              )}
                               {isHome &&
                                 line.ballProviderId &&
                                 line.women.some((m) => m.player.id === line.ballProviderId) && (
@@ -483,6 +506,14 @@ function MatchLineupCard({
                                   )
                                   .join(', ')}
                               </span>
+                              {line.men.some((m) => m.player.cells[match.colIndex]?.hasWarning) && (
+                                <span
+                                  title="Unsure / backup ready"
+                                  className="inline-flex items-center rounded bg-amber-100 border border-amber-300 text-amber-900 px-1 py-0 text-[9px] font-bold"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                                </span>
+                              )}
                               {isHome &&
                                 line.ballProviderId &&
                                 line.men.some((m) => m.player.id === line.ballProviderId) && (

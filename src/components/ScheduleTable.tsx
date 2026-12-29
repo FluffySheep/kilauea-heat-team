@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { CheckCircle2, CircleDot, Clock } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CircleDot, Clock } from 'lucide-react';
 import type {
   AvailabilityCell,
   MatchColumn,
@@ -9,6 +9,7 @@ import type {
   SeasonHalf,
 } from '../types/schedule';
 import {
+  formatCourtsLabel,
   getAssignedLineNumber,
   getMatchAvailabilitySummary,
   getMatchConfirmationSummary,
@@ -105,25 +106,37 @@ function renderCellContent(
     </span>
   );
   const pillWithConfirmation =
-    cell.status === 'assigned' && (showConfirmationIcon || cell.isConfirmed) ? (
+    cell.status === 'assigned' && (showConfirmationIcon || cell.isConfirmed || cell.hasWarning) ? (
       <span className="inline-flex items-center gap-1 print:gap-0.5">
         {pill}
-        {cell.isConfirmed ? (
+        {(showConfirmationIcon || cell.isConfirmed) &&
+          (cell.isConfirmed ? (
+            <span
+              title="Confirmed playing"
+              className="inline-flex items-center text-emerald-600"
+            >
+              <CheckCircle2
+                className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5"
+                aria-hidden="true"
+              />
+            </span>
+          ) : (
+            <span
+              title="Pending confirmation"
+              className="inline-flex items-center text-amber-500 print:hidden"
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </span>
+          ))}
+        {cell.hasWarning && (
           <span
-            title="Confirmed playing"
-            className="inline-flex items-center text-emerald-600"
+            title="Unsure / backup ready"
+            className="inline-flex items-center text-amber-600"
           >
-            <CheckCircle2
+            <AlertTriangle
               className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5"
               aria-hidden="true"
             />
-          </span>
-        ) : (
-          <span
-            title="Pending confirmation"
-            className="inline-flex items-center text-amber-500 print:hidden"
-          >
-            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </span>
         )}
       </span>
@@ -164,6 +177,7 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
   const allVisibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
   const matches = propMatches ?? allVisibleMatches;
   const ballPlan = computeScheduleBallPlan(schedule);
+  const hasCourts = matches.some((m) => !m.isBye && Boolean(m.courts));
   const confByMatchCol: Record<number, MatchConfirmationSummary> = {};
   for (const match of matches) {
     confByMatchCol[match.colIndex] = getMatchConfirmationSummary(
@@ -175,6 +189,9 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
     const conf = confByMatchCol[m.colIndex];
     return Boolean(conf && conf.totalAssigned > 0 && (m.isNext || conf.confirmedCount > 0));
   });
+  const hasAnyWarningIcons = matches.some((m) =>
+    schedule.players.some((p) => Boolean(p.cells[m.colIndex]?.hasWarning))
+  );
 
   const hasHalves =
     (allVisibleMatches.some((m) => m.half === 'first') &&
@@ -347,7 +364,11 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
               </tr>
 
               {/* Location */}
-              <tr className="border-b border-stone-200 bg-[#e6f3f8]/60">
+              <tr
+                className={`border-b bg-[#e6f3f8]/60 ${
+                  hasCourts ? 'border-sky-200/60' : 'border-stone-200'
+                }`}
+              >
                 <th
                   colSpan={2}
                   className="sticky left-0 z-20 bg-[#e6f3f8] px-2 py-1 text-right font-semibold text-sky-900 text-[11px] border-r border-stone-200 sticky-col-shadow"
@@ -373,6 +394,36 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
                   </td>
                 ))}
               </tr>
+
+              {/* Courts */}
+              {hasCourts && (
+                <tr className="border-b border-stone-200 bg-[#f0f9ff]/70">
+                  <th
+                    colSpan={2}
+                    className="sticky left-0 z-20 bg-[#f0f9ff] px-2 py-1 text-right font-semibold text-sky-900/90 text-[11px] border-r border-stone-200 sticky-col-shadow"
+                  >
+                    Courts
+                  </th>
+                  <th className="bg-[#f0f9ff] border-r-2 border-stone-300" />
+                  {matches.map((match) => (
+                    <td
+                      key={match.colIndex}
+                      title={match.courts ? formatCourtsLabel(match.courts) : undefined}
+                      className={`px-1.5 py-1 text-center last:border-r-0 ${
+                        match.changedFields.includes('Courts')
+                          ? 'bg-[#fef08a] text-amber-950 font-semibold border-r border-sky-200/50'
+                          : match.isTentativeMatch
+                            ? 'bg-gray-200/80 text-gray-800 font-medium border-r border-gray-300/80'
+                            : 'text-sky-900 font-medium border-r border-sky-200/50'
+                      }`}
+                    >
+                      <div className="tabular-nums whitespace-nowrap">
+                        {match.isBye || !match.courts ? '—' : match.courts}
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              )}
 
               {/* Balls (Home vs Away) */}
               {ballPlan.hasHomeOrAway && (
@@ -587,6 +638,12 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
           <span className="inline-flex items-center gap-1.5 print:hidden">
             <Clock className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
             <span>= Pending confirmation</span>
+          </span>
+        )}
+        {hasAnyWarningIcons && (
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>= Unsure / backup ready</span>
           </span>
         )}
         {ballPlan.hasHomeOrAway && (

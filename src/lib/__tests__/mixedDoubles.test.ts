@@ -42,6 +42,7 @@ function makePlayer(
         isLineupHighlight: false,
         isTentativeLineup: status === 'assigned' && /\?$/.test(cellVal.trim()),
         isConfirmed: status === 'assigned' && /[✓✔☑✅]|\bconfirmed\b/iu.test(cellVal),
+        hasWarning: status === 'assigned' && /⚠\uFE0F?/u.test(cellVal),
       },
     },
   };
@@ -132,5 +133,22 @@ describe('mixedDoubles', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatchObject({ lineLabel: 'Line 1', combinedRating: 7.0, isValid: true });
     expect(lines[1]).toMatchObject({ lineLabel: 'Line 2', combinedRating: 7.0, isValid: true });
+  });
+
+  it('buckets warning-marked lineup cells (Line 3? ⚠️) cleanly into Line 3 with valid rating', () => {
+    const players: PlayerRow[] = [
+      makePlayer('w1', 'women', '3.5', 'W1', 'Line 3? ⚠️'),
+      makePlayer('m1', 'men', '3.5', 'M1', 'Line 3?'),
+    ];
+
+    const analysis = analyzeMatchPairings(players, 3, 7.0, 3);
+    expect(analysis.hasAssignedLineup).toBe(true);
+    expect(analysis.assignedValidCount).toBe(1);
+    expect(analysis.assignedHasErrors).toBe(false);
+    expect(analysis.assignedLines[0]).toMatchObject({
+      lineLabel: 'Line 3',
+      combinedRating: 7.0,
+      isValid: true,
+    });
   });
 });

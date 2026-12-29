@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyAvailabilityCell,
+  formatCourtsLabel,
   getMatchAvailabilitySummary,
   getMatchConfirmationSummary,
   getVisibleScheduleMatches,
@@ -146,8 +147,29 @@ describe('classifyAvailabilityCell', () => {
       status: 'assigned',
       label: 'Line 1',
       isConfirmed: false,
+      hasWarning: false,
     });
     expect(classifyAvailabilityCell('X', '#ffffff').isConfirmed).toBe(false);
+  });
+
+  it('detects warning markers on assigned lineups and strips them from label', () => {
+    expect(classifyAvailabilityCell('Line 3? ⚠️', '#ffffff')).toMatchObject({
+      rawValue: 'Line 3? ⚠️',
+      status: 'assigned',
+      label: 'Line 3?',
+      isTentativeLineup: true,
+      isConfirmed: false,
+      hasWarning: true,
+    });
+    expect(classifyAvailabilityCell('Line 2 ⚠', '#ffffff')).toMatchObject({
+      rawValue: 'Line 2 ⚠',
+      status: 'assigned',
+      label: 'Line 2',
+      isTentativeLineup: false,
+      isConfirmed: false,
+      hasWarning: true,
+    });
+    expect(classifyAvailabilityCell('Line 1', '#ffffff').hasWarning).toBe(false);
   });
 });
 
@@ -601,5 +623,75 @@ describe('parseSchedulePayload', () => {
     expect(parseMatchVenueType('@ Rival Club')).toBe('away');
     expect(parseMatchVenueType('Park A')).toBe('unknown');
     expect(parseMatchVenueType('CORP (Home)', true)).toBe('unknown');
+  });
+
+  it('formats court labels cleanly via formatCourtsLabel', () => {
+    expect(formatCourtsLabel('8, 9, 10')).toBe('Cts 8, 9, 10');
+    expect(formatCourtsLabel('6, 7 and 8')).toBe('Cts 6, 7 and 8');
+    expect(formatCourtsLabel('4')).toBe('Ct 4');
+    expect(formatCourtsLabel('Cts 2, 3, 4')).toBe('Cts 2, 3, 4');
+    expect(formatCourtsLabel('Court 1')).toBe('Court 1');
+    expect(formatCourtsLabel('Private Facility')).toBe('Private Facility');
+    expect(formatCourtsLabel('TBD')).toBe('TBD');
+    expect(formatCourtsLabel('')).toBe('');
+    expect(formatCourtsLabel('   ')).toBe('');
+  });
+
+  it('parses optional Courts row, flags yellow Courts changes, keeps roster intact, and defaults to empty when absent', () => {
+    const withoutCourts = parseSchedulePayload(
+      TEST_SCHEDULE_PAYLOAD,
+      new Date('2026-12-19T20:00:00Z')
+    );
+    expect(withoutCourts.matches[0].courts).toBe('');
+    expect(withoutCourts.matches[0].cellBackgrounds.courts).toBe('#ffffff');
+
+    const withCourts = {
+      updatedAt: '2026-12-29T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan', '17-Jan'],
+        ['', '', 'Time', '9:30 AM', '', '8:00 AM'],
+        ['', '', 'Vs Team', 'Opp 1', 'BYE', 'Opp 2'],
+        ['', '', '', '', '', ''],
+        ['', '', 'Location', 'CORP (Home)', 'Moved to Sun 1/17', 'CORP (Away)'],
+        ['Rank', 'Name', '1H / 2H (Tot)\nCourts', '8, 9, 10', '', '2, 3, 4'],
+        ['3.0', 'Claire Santos', '1 / 0 (1)', 'Line 1', '', ''],
+        ['', '', '', '', '', ''],
+        ['4.0', 'Alex Rivera', '1 / 0 (1)', 'Line 1', '', ''],
+      ],
+      backgrounds: [
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#ffffff'),
+        ['#ffffff', '#ffffff', '#ffffff', '#e6f3f8', '#fff2cc', '#fff2cc'],
+        ['#b6dde8', '#b6dde8', '#b6dde8', '#b6dde8', '#b6dde8', '#fff2cc'],
+        Array(6).fill('#ffffff'),
+        Array(6).fill('#f2dbdb'),
+        Array(6).fill('#ffffff'),
+      ],
+    };
+
+    const parsed = parseSchedulePayload(withCourts, new Date('2026-12-19T20:00:00Z'));
+    expect(parsed.matches[0]).toMatchObject({
+      location: 'CORP (Home)',
+      courts: '8, 9, 10',
+      hasScheduleChange: false,
+    });
+    expect(parsed.matches[1]).toMatchObject({
+      isBye: true,
+      courts: '',
+    });
+    expect(parsed.matches[2]).toMatchObject({
+      location: 'CORP (Away)',
+      courts: '2, 3, 4',
+      hasScheduleChange: true,
+    });
+    expect(parsed.matches[2].changedFields).toContain('Courts');
+    expect(parsed.players.map((p) => p.name)).toEqual(['Claire Santos', 'Alex Rivera']);
+    expect(parsed.players.map((p) => p.group)).toEqual(['women', 'men']);
   });
 });

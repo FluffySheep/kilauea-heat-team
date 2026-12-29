@@ -172,6 +172,15 @@ export function stripConfirmationMarkers(raw: string): string {
     .trim();
 }
 
+export const WARNING_MARKER_REGEX = /⚠\uFE0F?/u;
+
+export function stripWarningMarkers(raw: string): string {
+  return (raw || '')
+    .replace(/⚠\uFE0F?/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function classifyAvailabilityCell(
   rawValue: string,
   bgHex: string
@@ -191,6 +200,7 @@ export function classifyAvailabilityCell(
       isLineupHighlight,
       isTentativeLineup: false,
       isConfirmed: false,
+      hasWarning: false,
     };
   }
 
@@ -228,6 +238,11 @@ export function classifyAvailabilityCell(
     label = stripConfirmationMarkers(trimmed) || 'Playing';
   }
 
+  const hasWarning = status === 'assigned' && WARNING_MARKER_REGEX.test(trimmed);
+  if (hasWarning) {
+    label = stripWarningMarkers(label) || 'Playing';
+  }
+
   const isTentativeLineup = status === 'assigned' && /\?$/.test(label);
 
   return {
@@ -239,6 +254,7 @@ export function classifyAvailabilityCell(
     isLineupHighlight,
     isTentativeLineup,
     isConfirmed,
+    hasWarning,
   };
 }
 
@@ -809,6 +825,15 @@ export function parseMatchVenueType(
   return 'unknown';
 }
 
+export function formatCourtsLabel(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^(?:courts?|cts?\.?)\b/i.test(trimmed)) return trimmed;
+  if (!/\d/.test(trimmed)) return trimmed;
+  if (/[,&/\-+]|\band\b/i.test(trimmed)) return `Cts ${trimmed}`;
+  return `Ct ${trimmed}`;
+}
+
 export function parseSchedulePayload(
   payload: RawSheetPayload,
   now: Date = new Date()
@@ -825,6 +850,7 @@ export function parseSchedulePayload(
   let timeRowIdx = -1;
   let vsTeamRowIdx = -1;
   let locationRowIdx = -1;
+  let courtsRowIdx = -1;
   let headerRowIdx = -1;
 
   // Scan top header region (first 12 rows max) dynamically by labels.
@@ -850,6 +876,9 @@ export function parseSchedulePayload(
     if (colC.includes('location') && locationRowIdx === -1) {
       locationRowIdx = r;
     }
+    if (colC.includes('court') && courtsRowIdx === -1) {
+      courtsRowIdx = r;
+    }
     if ((colA === 'rank' || colB.includes('waiver') || colB.includes('name')) && headerRowIdx === -1) {
       headerRowIdx = r;
     }
@@ -861,6 +890,7 @@ export function parseSchedulePayload(
   if (vsTeamRowIdx === -1) vsTeamRowIdx = 3;
   if (locationRowIdx === -1) locationRowIdx = 5;
   if (headerRowIdx === -1) headerRowIdx = locationRowIdx;
+  headerRowIdx = Math.max(headerRowIdx, locationRowIdx, courtsRowIdx);
 
   // Determine how many match columns exist starting at column index 3 (column D)
   const matchColStart = 3;
@@ -868,7 +898,8 @@ export function parseSchedulePayload(
     rows[dateRowIdx]?.length || 0,
     rows[timeRowIdx]?.length || 0,
     rows[vsTeamRowIdx]?.length || 0,
-    rows[locationRowIdx]?.length || 0
+    rows[locationRowIdx]?.length || 0,
+    courtsRowIdx >= 0 ? rows[courtsRowIdx]?.length || 0 : 0
   );
 
   const todayIso = getTodayIsoInTimeZone(timeZone, now);
@@ -882,9 +913,10 @@ export function parseSchedulePayload(
     const time = getCell(rows, timeRowIdx, c).trim();
     const vsTeam = getCell(rows, vsTeamRowIdx, c).trim();
     const location = getCell(rows, locationRowIdx, c).trim();
+    const courts = courtsRowIdx >= 0 ? getCell(rows, courtsRowIdx, c).trim() : '';
 
     // Stop or skip completely empty trailing columns
-    if (!dateLabel && !time && !vsTeam && !location) {
+    if (!dateLabel && !time && !vsTeam && !location && !courts) {
       continue;
     }
 
@@ -892,12 +924,17 @@ export function parseSchedulePayload(
     const timeBg = getCell(backgrounds, timeRowIdx, c).toLowerCase() || '#ffffff';
     const vsTeamBg = getCell(backgrounds, vsTeamRowIdx, c).toLowerCase() || '#ffffff';
     const locationBg = getCell(backgrounds, locationRowIdx, c).toLowerCase() || '#ffffff';
+    const courtsBg =
+      courtsRowIdx >= 0
+        ? getCell(backgrounds, courtsRowIdx, c).toLowerCase() || '#ffffff'
+        : '#ffffff';
 
     const changedFields: string[] = [];
     if (isYellowHighlight(dateBg)) changedFields.push('Date');
     if (isYellowHighlight(timeBg)) changedFields.push('Time');
     if (isYellowHighlight(vsTeamBg)) changedFields.push('Opponent');
     if (isYellowHighlight(locationBg)) changedFields.push('Location');
+    if (courtsRowIdx >= 0 && isYellowHighlight(courtsBg)) changedFields.push('Courts');
 
     let isoDate: string | null = null;
     let weekdayLabel = '';
@@ -932,6 +969,7 @@ export function parseSchedulePayload(
       time,
       vsTeam,
       location,
+      courts,
       venueType: parseMatchVenueType(location, isBye),
       hasScheduleChange: changedFields.length > 0,
       changedFields,
@@ -940,6 +978,7 @@ export function parseSchedulePayload(
         time: timeBg,
         vsTeam: vsTeamBg,
         location: locationBg,
+        courts: courtsBg,
       },
       isPast,
       isToday,
