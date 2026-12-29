@@ -35,3 +35,4 @@ For UI or layout changes, start the local dev/preview server and inspect the ren
 - **Never run `npm run deploy:pages`** without explicit user approval.
 - Never commit `.env.local` or secrets.
 - When a bug or agent mistake repeats, add a Vitest regression test or rule here rather than only fixing it in chat.
+- **Gmail inline images (`--inline` / `cid:`):** Do not expect an API-created `--inline` (`cid:`) draft to survive being opened and sent from the Gmail Web UI (Gmail's web composer rewrites `cid:` to a temporary draft URL and drops the `image/png` MIME part). For true inline PNGs, send via the Gmail API (`create-draft --inline` followed by `send-draft` after explicit user approval); if the user plans to edit and send from Gmail Web UI, attach the PNG as a regular attachment (no `--inline` / `cid:`).
