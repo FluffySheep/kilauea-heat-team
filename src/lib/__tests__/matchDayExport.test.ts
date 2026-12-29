@@ -338,4 +338,47 @@ describe('matchDayExport', () => {
     expect(bothCalls.some((t) => t.includes('Team Alpha'))).toBe(true);
     expect(bothCalls).toContain('TEAM BALLS LEFT');
   });
+
+  it('includes intervening BYE columns in gridMatches and PNG grid without adding them to matches', () => {
+    const schedule = parseSchedulePayload(
+      makeHomeAwaySchedulePayload(),
+      new Date('2026-12-27T20:00:00Z')
+    );
+    const fourWeeks = getUpcomingMatches(schedule, 4);
+    expect(fourWeeks.map((m) => m.dateLabel)).toEqual([
+      '3-Jan',
+      '10-Jan',
+      '17-Jan',
+      '31-Jan',
+    ]);
+
+    const data = buildMatchDayExportData(schedule, fourWeeks, 'Dec 27, 2026');
+    expect(data.matches.map((m) => m.match.dateLabel)).toEqual([
+      '3-Jan',
+      '10-Jan',
+      '17-Jan',
+      '31-Jan',
+    ]);
+    expect(data.gridMatches.map((m) => m.match.dateLabel)).toEqual([
+      '3-Jan',
+      '10-Jan',
+      '17-Jan',
+      '24-Jan',
+      '31-Jan',
+    ]);
+
+    const { ctx, fillTextCalls } = createMockCanvas2dContext();
+    const realCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = realCreateElement(tagName);
+      if (tagName.toLowerCase() === 'canvas') {
+        vi.spyOn(el as HTMLCanvasElement, 'getContext').mockReturnValue(ctx);
+      }
+      return el;
+    });
+
+    renderMatchDayCanvas(data, 'grid');
+    expect(fillTextCalls).toContain('24-Jan');
+    expect(fillTextCalls).toContain('BYE');
+  });
 });

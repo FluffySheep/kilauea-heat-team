@@ -1182,7 +1182,7 @@ function renderSelectedWeeksGrid(
   const totalW = 38;
   const gamesColsW = firstHalfW + secondHalfW + totalW;
   const leftColsW = rankW + nameW + gamesColsW;
-  const matchCount = data.matches.length;
+  const matchCount = data.gridMatches.length;
   const availW = Math.max(120, contentWidth - leftColsW);
   const colW = matchCount > 0 ? availW / matchCount : availW;
 
@@ -1201,7 +1201,7 @@ function renderSelectedWeeksGrid(
   const playerRowH = 30;
 
   const halfGroups: { half: SeasonHalf; count: number; hasTentative: boolean }[] = [];
-  for (const md of data.matches) {
+  for (const md of data.gridMatches) {
     const prev = halfGroups[halfGroups.length - 1];
     if (prev && prev.half === md.match.half) {
       prev.count += 1;
@@ -1355,7 +1355,7 @@ function renderSelectedWeeksGrid(
     }
 
     // Per-match metadata cells
-    data.matches.forEach((matchData, idx) => {
+    data.gridMatches.forEach((matchData, idx) => {
       const m = matchData.match;
       const cx = tableX + leftColsW + idx * colW;
       const midX = cx + colW / 2;
@@ -1515,7 +1515,7 @@ function renderSelectedWeeksGrid(
     ctx.fillRect(tableX, rhY, leftColsW, rosterHeaderH);
     ctx.fillStyle = '#fafaf9';
     ctx.fillRect(tableX + leftColsW, rhY, contentWidth - leftColsW, rosterHeaderH);
-    data.matches.forEach((md, idx) => {
+    data.gridMatches.forEach((md, idx) => {
       if (md.match.isTentativeMatch) {
         ctx.fillStyle = '#e5e7eb';
         ctx.fillRect(tableX + leftColsW + idx * colW, rhY, colW, rosterHeaderH);
@@ -1599,7 +1599,7 @@ function renderSelectedWeeksGrid(
       ctx.textBaseline = 'middle';
       ctx.fillText(section.label.toUpperCase(), tableX + 8, curY + sectionRowH / 2);
 
-      data.matches.forEach((matchData, idx) => {
+      data.gridMatches.forEach((matchData, idx) => {
         const summary = getMatchAvailabilitySummary(data.players, matchData.match.colIndex);
         const countText =
           section.group === 'women'
@@ -1680,7 +1680,7 @@ function renderSelectedWeeksGrid(
           curY + playerRowH / 2
         );
 
-        data.matches.forEach((matchData, idx) => {
+        data.gridMatches.forEach((matchData, idx) => {
           const cell = player.cells[matchData.match.colIndex];
           const cx = tableX + leftColsW + idx * colW;
           const midX = cx + colW / 2;
@@ -2046,7 +2046,7 @@ export function renderMatchDayCanvas(
 
   const logicalWidth =
     layout === 'grid' || layout === 'both'
-      ? Math.max(LOGICAL_WIDTH, OUTER_PAD * 2 + 316 + data.matches.length * 140)
+      ? Math.max(LOGICAL_WIDTH, OUTER_PAD * 2 + 316 + data.gridMatches.length * 140)
       : LOGICAL_WIDTH;
 
   const logicalHeight = renderLayout(ctx, data, layout, logicalWidth, false, 0);

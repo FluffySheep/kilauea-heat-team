@@ -129,6 +129,7 @@ export interface MatchDayExportData extends MatchDaySingleMatchData {
   hasHomeOrAway: boolean;
   players: PlayerRow[];
   matches: MatchDaySingleMatchData[];
+  gridMatches: MatchDaySingleMatchData[];
   balls: MatchDayBallsSummary;
 }
 
@@ -163,6 +164,20 @@ export function getUpcomingMatches(
     return candidates.slice(0, Math.max(1, Math.floor(maxWeeks)));
   }
   return candidates;
+}
+
+export function getGridMatchesWithInterveningByes(
+  schedule: ParsedSchedule,
+  selectedMatches: MatchColumn[]
+): MatchColumn[] {
+  if (selectedMatches.length <= 1) return selectedMatches;
+  const visibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
+  const firstCol = Math.min(...selectedMatches.map((m) => m.colIndex));
+  const lastCol = Math.max(...selectedMatches.map((m) => m.colIndex));
+  const spanned = visibleMatches.filter(
+    (m) => m.colIndex >= firstCol && m.colIndex <= lastCol
+  );
+  return spanned.length > 0 ? spanned : selectedMatches;
 }
 
 export function getNextUpcomingMatch(schedule: ParsedSchedule): MatchColumn | null {
@@ -396,6 +411,24 @@ export function buildMatchDayExportData(
       maxCombinedRating
     );
   });
+  const matchDataByCol = new Map<number, MatchDaySingleMatchData>(
+    matchDataList.map((md) => [md.match.colIndex, md])
+  );
+  const gridMatchColumns = getGridMatchesWithInterveningByes(schedule, targetMatches);
+  const gridMatchDataList = gridMatchColumns.map((match) => {
+    const existing = matchDataByCol.get(match.colIndex);
+    if (existing) return existing;
+    const ballPlan =
+      scheduleBallPlan.byMatchCol[match.colIndex] ?? buildFallbackBallPlan(match);
+    return buildSingleMatchData(
+      schedule,
+      match,
+      ballPlan,
+      ballsByPlayer,
+      hasBallsData,
+      maxCombinedRating
+    );
+  });
   const firstMatchData = matchDataList[0];
 
   const totalPlayers = schedule.balls.players.length;
@@ -491,6 +524,7 @@ export function buildMatchDayExportData(
     players: schedule.players,
     ...firstMatchData,
     matches: matchDataList,
+    gridMatches: gridMatchDataList,
     balls: {
       hasBallsSheet: schedule.hasBallsSheet,
       hasBallsData,

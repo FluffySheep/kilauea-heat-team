@@ -7,6 +7,7 @@ import type {
 import { formatRating } from '../lib/mixedDoubles';
 import {
   buildMatchDayExportData,
+  getGridMatchesWithInterveningByes,
   type MatchDayLayout,
   type MatchDayPlayerWithBalls,
   type MatchDaySingleMatchData,
@@ -97,6 +98,7 @@ export function MatchDayPrintSheet({
   if (targetMatches.length === 0) return null;
 
   const data = buildMatchDayExportData(schedule, targetMatches);
+  const gridMatches = getGridMatchesWithInterveningByes(schedule, targetMatches);
   const { balls } = data;
   const limitLabel = formatRating(data.maxCombinedRating);
   const isMultiWeek = data.matches.length > 1;
@@ -109,7 +111,7 @@ export function MatchDayPrintSheet({
           data-testid="print-selected-weeks-grid"
           className="break-inside-avoid"
         >
-          <ScheduleTable schedule={schedule} matches={targetMatches} />
+          <ScheduleTable schedule={schedule} matches={gridMatches} />
         </section>
       )}
 

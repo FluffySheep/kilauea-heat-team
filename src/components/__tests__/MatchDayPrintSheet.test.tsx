@@ -309,5 +309,13 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(screen.getByTestId('print-selected-weeks-grid')).toBeInTheDocument();
     expect(screen.getByTestId('print-selected-weeks-list')).toBeInTheDocument();
     expect(screen.getByText('Team Balls Left')).toBeInTheDocument();
+
+    const fourMatches = homeAwaySchedule.matches.filter((m) => !m.isBye).slice(0, 4);
+    rerender(
+      <MatchDayPrintSheet schedule={homeAwaySchedule} matches={fourMatches} layout="grid" />
+    );
+    const fourGrid = screen.getByTestId('print-selected-weeks-grid');
+    expect(within(fourGrid).getByText('24-Jan')).toBeInTheDocument();
+    expect(within(fourGrid).getByText('BYE')).toBeInTheDocument();
   });
 });
