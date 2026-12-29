@@ -211,7 +211,7 @@ export function App() {
         </style>
       )}
       <header className="bg-white border-b border-stone-200 print:border-stone-300">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 print:px-0 print:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-baseline print:justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 print:px-0 print:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-baseline print:justify-between gap-2.5">
           <div>
             <h1 className="text-lg sm:text-xl print:text-sm font-extrabold tracking-tight text-stone-900">
               {schedule.title}
@@ -323,7 +323,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-4 print:max-w-none print:px-0 print:py-1.5 print:space-y-2.5">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 space-y-3 print:max-w-none print:px-0 print:py-1.5 print:space-y-2.5">
         {refreshError && (
           <div
             role="alert"

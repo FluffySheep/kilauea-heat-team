@@ -1175,13 +1175,10 @@ function renderSelectedWeeksGrid(
   contentWidth: number,
   draw: boolean
 ): number {
-  const rankW = 40;
-  const nameW = 144;
-  const firstHalfW = 46;
-  const secondHalfW = 48;
-  const totalW = 38;
-  const gamesColsW = firstHalfW + secondHalfW + totalW;
-  const leftColsW = rankW + nameW + gamesColsW;
+  const rankW = 36;
+  const nameW = 122;
+  const gamesW = 42;
+  const leftColsW = rankW + nameW + gamesW;
   const matchCount = data.gridMatches.length;
   const availW = Math.max(120, contentWidth - leftColsW);
   const colW = matchCount > 0 ? availW / matchCount : availW;
@@ -1192,9 +1189,7 @@ function renderSelectedWeeksGrid(
   const oppRowH = 22;
   const locRowH = 22;
   const ballsRowH = data.hasHomeOrAway ? 32 : 0;
-  const rosterTopRowH = 18;
-  const rosterSubRowH = 18;
-  const rosterHeaderH = rosterTopRowH + rosterSubRowH;
+  const rosterHeaderH = 22;
   const metaHeaderH = halvesRowH + dateRowH + timeRowH + oppRowH + locRowH + ballsRowH;
   const headerH = metaHeaderH + rosterHeaderH;
   const sectionRowH = 20;
@@ -1508,9 +1503,8 @@ function renderSelectedWeeksGrid(
       }
     });
 
-    // 7. Two-row Roster & Games Header
+    // 7. Single-row Roster & Games Header
     const rhY = tableY + metaHeaderH;
-    const subY = rhY + rosterTopRowH;
     ctx.fillStyle = '#f5f5f4';
     ctx.fillRect(tableX, rhY, leftColsW, rosterHeaderH);
     ctx.fillStyle = '#fafaf9';
@@ -1522,46 +1516,18 @@ function renderSelectedWeeksGrid(
       }
     });
 
-    ctx.fillStyle = '#ecfdf5';
-    ctx.fillRect(tableX + rankW + nameW, subY, firstHalfW, rosterSubRowH);
-    ctx.fillStyle = data.hasTentativeSecondHalf ? '#e5e7eb' : '#fffbeb';
-    ctx.fillRect(tableX + rankW + nameW + firstHalfW, subY, secondHalfW, rosterSubRowH);
-    ctx.fillStyle = '#f5f5f4';
-    ctx.fillRect(
-      tableX + rankW + nameW + firstHalfW + secondHalfW,
-      subY,
-      totalW,
-      rosterSubRowH
-    );
-
     ctx.font = font(9, 700);
     ctx.fillStyle = '#57534e';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Rank', tableX + rankW / 2, rhY + rosterHeaderH - 9);
+    ctx.fillText('Rank', tableX + rankW / 2, rhY + rosterHeaderH / 2);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#44403c';
-    ctx.fillText('Name', tableX + rankW + 8, rhY + rosterHeaderH - 9);
+    ctx.fillText('Name', tableX + rankW + 8, rhY + rosterHeaderH / 2);
     ctx.textAlign = 'center';
     ctx.font = font(8, 700);
-    ctx.fillStyle = '#57534e';
-    ctx.fillText('GAMES', tableX + rankW + nameW + gamesColsW / 2, rhY + rosterTopRowH / 2);
-
-    ctx.font = font(7.5, 700);
-    ctx.fillStyle = '#064e3b';
-    ctx.fillText('1st Half', tableX + rankW + nameW + firstHalfW / 2, subY + rosterSubRowH / 2);
-    ctx.fillStyle = data.hasTentativeSecondHalf ? '#1f2937' : '#78350f';
-    ctx.fillText(
-      '2nd Half',
-      tableX + rankW + nameW + firstHalfW + secondHalfW / 2,
-      subY + rosterSubRowH / 2
-    );
     ctx.fillStyle = '#292524';
-    ctx.fillText(
-      'Total',
-      tableX + rankW + nameW + firstHalfW + secondHalfW + totalW / 2,
-      subY + rosterSubRowH / 2
-    );
+    ctx.fillText('GAMES', tableX + rankW + nameW + gamesW / 2, rhY + rosterHeaderH / 2);
 
     // Horizontal header borders
     ctx.strokeStyle = '#e7e5e4';
@@ -1581,8 +1547,6 @@ function renderSelectedWeeksGrid(
     ctx.strokeStyle = '#d6d3d1';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(tableX + rankW + nameW, subY);
-    ctx.lineTo(tableX + leftColsW, subY);
     ctx.moveTo(tableX, tableY + headerH);
     ctx.lineTo(tableX + contentWidth, tableY + headerH);
     ctx.stroke();
@@ -1629,17 +1593,8 @@ function renderSelectedWeeksGrid(
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(tableX, curY, contentWidth, playerRowH);
 
-        ctx.fillStyle = '#f0fdf4';
-        ctx.fillRect(tableX + rankW + nameW, curY, firstHalfW, playerRowH);
-        ctx.fillStyle = data.hasTentativeSecondHalf ? '#f3f4f6' : '#fffdf5';
-        ctx.fillRect(tableX + rankW + nameW + firstHalfW, curY, secondHalfW, playerRowH);
         ctx.fillStyle = '#fafaf9';
-        ctx.fillRect(
-          tableX + rankW + nameW + firstHalfW + secondHalfW,
-          curY,
-          totalW,
-          playerRowH
-        );
+        ctx.fillRect(tableX + rankW + nameW, curY, gamesW, playerRowH);
 
         ctx.font = font(9, 600);
         ctx.fillStyle = '#57534e';
@@ -1656,27 +1611,12 @@ function renderSelectedWeeksGrid(
           curY + playerRowH / 2
         );
 
-        ctx.font = font(9, 600);
-        ctx.fillStyle = player.firstHalfMatches > 0 ? '#292524' : '#d6d3d1';
-        ctx.textAlign = 'center';
-        ctx.fillText(
-          String(player.firstHalfMatches),
-          tableX + rankW + nameW + firstHalfW / 2,
-          curY + playerRowH / 2
-        );
-
-        ctx.fillStyle = player.secondHalfMatches > 0 ? '#292524' : '#d6d3d1';
-        ctx.fillText(
-          String(player.secondHalfMatches),
-          tableX + rankW + nameW + firstHalfW + secondHalfW / 2,
-          curY + playerRowH / 2
-        );
-
         ctx.font = font(9, 700);
         ctx.fillStyle = player.scheduledMatches > 0 ? '#1c1917' : '#a8a29e';
+        ctx.textAlign = 'center';
         ctx.fillText(
           String(player.scheduledMatches),
-          tableX + rankW + nameW + firstHalfW + secondHalfW + totalW / 2,
+          tableX + rankW + nameW + gamesW / 2,
           curY + playerRowH / 2
         );
 
@@ -1780,10 +1720,6 @@ function renderSelectedWeeksGrid(
     ctx.lineTo(tableX + rankW, tableY + tableH);
     ctx.moveTo(tableX + rankW + nameW, rhY);
     ctx.lineTo(tableX + rankW + nameW, tableY + tableH);
-    ctx.moveTo(tableX + rankW + nameW + firstHalfW, subY);
-    ctx.lineTo(tableX + rankW + nameW + firstHalfW, tableY + tableH);
-    ctx.moveTo(tableX + rankW + nameW + firstHalfW + secondHalfW, subY);
-    ctx.lineTo(tableX + rankW + nameW + firstHalfW + secondHalfW, tableY + tableH);
     for (let i = 1; i < matchCount; i++) {
       const vx = tableX + leftColsW + i * colW;
       ctx.moveTo(vx, dateY);

@@ -329,9 +329,9 @@ describe('matchDayExport', () => {
     expect(gridCalls).toContain('Location');
     expect(gridCalls).toContain('Balls');
     expect(gridCalls).toContain('GAMES');
-    expect(gridCalls).toContain('1st Half');
-    expect(gridCalls).toContain('2nd Half');
-    expect(gridCalls).toContain('Total');
+    expect(gridCalls).not.toContain('1st Half');
+    expect(gridCalls).not.toContain('2nd Half');
+    expect(gridCalls).not.toContain('Total');
     expect(gridCalls).toContain('TEAM BALLS LEFT');
     expect(bothCalls).toContain('Rank');
     expect(bothCalls).toContain('GAMES');

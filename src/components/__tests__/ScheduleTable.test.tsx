@@ -286,11 +286,11 @@ describe('Simplified schedule & waivers views', () => {
     const parsed = parseSchedulePayload(withTentativeAndHalves, new Date('2026-12-27T20:00:00Z'));
 
     const { unmount } = render(<ScheduleTable schedule={parsed} />);
-    expect(screen.getByText('Games')).toBeInTheDocument();
-    expect(screen.getByTitle('1st Half games')).toHaveTextContent('1st Half');
-    expect(screen.getByTitle('2nd Half games (tentative)')).toHaveTextContent('2nd Half');
-    expect(screen.getByTitle('Total scheduled games')).toHaveTextContent('Total');
-    expect(screen.getAllByText('1st Half').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTitle('Total scheduled games')).toHaveTextContent('Games');
+    expect(screen.queryByTitle('1st Half games')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('2nd Half games')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('2nd Half games (tentative)')).not.toBeInTheDocument();
+    expect(screen.getByText('1st Half')).toBeInTheDocument();
     const tentativeBanner = screen.getByText('2nd Half · Tentative');
     expect(tentativeBanner).toBeInTheDocument();
     expect(tentativeBanner).toHaveClass('bg-gray-300');
@@ -332,8 +332,9 @@ describe('Simplified schedule & waivers views', () => {
     // Open the 7-Feb tentative match card to inspect compact roster counts and tentative border
     const rosterButtons = screen.getAllByRole('button', { name: /roster/i });
     await user.click(rosterButtons[5]);
-    expect(screen.getAllByText('Games: 1st / 2nd (Total)').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('2/1 (3)').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Games').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('Games: 1st / 2nd (Total)')).not.toBeInTheDocument();
+    expect(screen.getAllByTitle('3 scheduled games').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByTitle('Tentative lineup').length).toBeGreaterThanOrEqual(2);
   });
 

@@ -289,9 +289,9 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(within(gridSection).getByText('Location')).toBeInTheDocument();
     expect(within(gridSection).getByText('Balls')).toBeInTheDocument();
     expect(within(gridSection).getByRole('columnheader', { name: 'Games' })).toBeInTheDocument();
-    expect(within(gridSection).getAllByText('1st Half').length).toBeGreaterThanOrEqual(1);
-    expect(within(gridSection).getAllByText('2nd Half').length).toBeGreaterThanOrEqual(1);
-    expect(within(gridSection).getByRole('columnheader', { name: 'Total' })).toBeInTheDocument();
+    expect(within(gridSection).queryByTitle('1st Half games')).not.toBeInTheDocument();
+    expect(within(gridSection).queryByTitle('2nd Half games')).not.toBeInTheDocument();
+    expect(within(gridSection).queryByRole('columnheader', { name: 'Total' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('print-selected-weeks-list')).not.toBeInTheDocument();
     expect(screen.getByText('Team Balls Left')).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader', { name: 'Games' }).length).toBeGreaterThanOrEqual(2);

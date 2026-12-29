@@ -63,8 +63,8 @@ export function MatchList({ schedule }: MatchListProps) {
     setExpanded((prev) => ({ ...prev, [colIndex]: !prev[colIndex] }));
 
   return (
-    <div className="space-y-3 print:space-y-2">
-      <div className="space-y-3 print-match-list">
+    <div className="space-y-2.5 print:space-y-2">
+      <div className="space-y-2.5 print-match-list">
       {matches.map((match) => {
         const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
         const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
@@ -92,7 +92,7 @@ export function MatchList({ schedule }: MatchListProps) {
                     : 'border-stone-200 bg-white'
             }`}
           >
-            <div className="p-4 space-y-2 print:p-2.5 print:space-y-1.5">
+            <div className="p-3 space-y-1.5 print:p-2.5 print:space-y-1.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -283,7 +283,7 @@ export function MatchList({ schedule }: MatchListProps) {
                 <div
                   className={
                     isOpen
-                      ? 'mt-3 pt-3 border-t border-stone-100 space-y-3 print:mt-1.5 print:pt-1.5 print:space-y-1'
+                      ? 'mt-2 pt-2 border-t border-stone-100 space-y-2 print:mt-1.5 print:pt-1.5 print:space-y-1'
                       : 'hidden print:block print:mt-1.5 print:pt-1.5 print:space-y-1 print:border-t print:border-stone-100'
                   }
                 >
@@ -302,7 +302,7 @@ export function MatchList({ schedule }: MatchListProps) {
                         return (
                           <div
                             key={line.lineKey}
-                            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 ${
+                            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1 ${
                               line.isValid
                                 ? getAssignedCourtRowClasses(line.lineLabel)
                                 : 'bg-red-50 text-red-800'
@@ -468,10 +468,10 @@ function CompactRosterGroup({
 }) {
   return (
     <div className="rounded-lg border border-stone-200/80 overflow-hidden">
-      <div className="bg-stone-50 px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-stone-200/70">
+      <div className="bg-stone-50 px-2 py-1 flex items-center justify-between gap-2 border-b border-stone-200/70">
         <span className="font-bold text-stone-600">{title}</span>
         <span className="text-[10px] font-semibold text-stone-500">
-          Games: 1st / 2nd (Total)
+          Games
         </span>
       </div>
       <ul className="divide-y divide-stone-100 bg-white">
@@ -479,15 +479,15 @@ function CompactRosterGroup({
           const cell = p.cells[colIndex];
           const isBallProvider = Boolean(providersByPlayerId?.[p.id]);
           return (
-            <li key={p.id} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <li key={p.id} className="px-2 py-1 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="text-stone-400 font-semibold tabular-nums w-6">{p.rank}</span>
                 <span className="truncate text-stone-800">{p.name}</span>
                 <span
-                  title={`1st Half: ${p.firstHalfMatches} · 2nd Half: ${p.secondHalfMatches} · Total: ${p.scheduledMatches}`}
-                  className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-500 tabular-nums shrink-0"
+                  title={`${p.scheduledMatches} scheduled games`}
+                  className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold text-stone-600 tabular-nums shrink-0"
                 >
-                  {p.firstHalfMatches}/{p.secondHalfMatches} ({p.scheduledMatches})
+                  {p.scheduledMatches}
                 </span>
               </div>
               <div className="flex items-center gap-1 shrink-0">
