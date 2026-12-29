@@ -95,6 +95,7 @@ export interface MatchColumn {
   time: string;
   vsTeam: string;
   location: string;
+  courts: string;
   venueType: MatchVenueType;
   hasScheduleChange: boolean;
   changedFields: string[];
@@ -103,6 +104,7 @@ export interface MatchColumn {
     time: string;
     vsTeam: string;
     location: string;
+    courts: string;
   };
   isPast: boolean;
   isToday: boolean;

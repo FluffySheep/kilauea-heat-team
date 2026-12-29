@@ -127,6 +127,7 @@ export interface MatchDayExportData extends MatchDaySingleMatchData {
   hasHalves: boolean;
   hasTentativeSecondHalf: boolean;
   hasHomeOrAway: boolean;
+  hasCourts: boolean;
   players: PlayerRow[];
   matches: MatchDaySingleMatchData[];
   gridMatches: MatchDaySingleMatchData[];
@@ -429,6 +430,9 @@ export function buildMatchDayExportData(
       maxCombinedRating
     );
   });
+  const hasCourts = gridMatchDataList.some(
+    (md) => !md.match.isBye && Boolean(md.match.courts)
+  );
   const firstMatchData = matchDataList[0];
 
   const totalPlayers = schedule.balls.players.length;
@@ -521,6 +525,7 @@ export function buildMatchDayExportData(
     hasHalves,
     hasTentativeSecondHalf,
     hasHomeOrAway,
+    hasCourts,
     players: schedule.players,
     ...firstMatchData,
     matches: matchDataList,

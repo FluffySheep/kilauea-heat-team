@@ -318,4 +318,52 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(within(fourGrid).getByText('24-Jan')).toBeInTheDocument();
     expect(within(fourGrid).getByText('BYE')).toBeInTheDocument();
   });
+
+  it('renders court numbers in MatchDayPrintSheet list and grid layouts', () => {
+    const withCourtsPayload: RawSheetPayload = {
+      updatedAt: '2026-12-29T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Sample 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Alex', 'Date', '3-Jan', '10-Jan'],
+        ['', '', 'Time', '9:30 AM', '8:00 AM'],
+        ['', '', 'Vs Team', 'Team Alpha', 'Team Beta'],
+        ['', '', '', '', ''],
+        ['', '', 'Location', 'Park A (Home)', 'Park B (Away)'],
+        ['Rank', 'Name', '1H / 2H (Tot)\nCourts', '8, 9, 10', '2, 3, 4'],
+        ['3.5', 'Maya Tanaka', '', 'Line 1', ''],
+        ['', '', '', '', ''],
+        ['3.5', 'Daniel Cho', '', 'Line 1', ''],
+      ],
+      backgrounds: [
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#ffffff'),
+        ['#ffffff', '#ffffff', '#ffffff', '#e6f3f8', '#e6f3f8'],
+        ['#b6dde8', '#b6dde8', '#b6dde8', '#b6dde8', '#fff2cc'],
+        Array(5).fill('#ffffff'),
+        Array(5).fill('#f2dbdb'),
+        Array(5).fill('#ffffff'),
+      ],
+      balls: null,
+    };
+    const parsed = parseSchedulePayload(withCourtsPayload, new Date('2026-12-27T20:00:00Z'));
+
+    const { rerender } = render(
+      <MatchDayPrintSheet schedule={parsed} matches={parsed.matches} layout="list" />
+    );
+    expect(screen.getByText('Cts 8, 9, 10')).toBeInTheDocument();
+    expect(screen.getByText('Cts 2, 3, 4')).toHaveClass('bg-[#fef08a]');
+
+    rerender(
+      <MatchDayPrintSheet schedule={parsed} matches={parsed.matches} layout="grid" />
+    );
+    const gridSection = screen.getByTestId('print-selected-weeks-grid');
+    expect(within(gridSection).getByText('Courts')).toBeInTheDocument();
+    expect(within(gridSection).getByText('8, 9, 10')).toBeInTheDocument();
+    expect(within(gridSection).getByText('2, 3, 4').closest('td')).toHaveClass('bg-[#fef08a]');
+  });
 });

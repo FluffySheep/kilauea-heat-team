@@ -5,6 +5,7 @@ import type {
   PlayerGroup,
 } from '../types/schedule';
 import { formatRating } from '../lib/mixedDoubles';
+import { formatCourtsLabel } from '../lib/sheetParser';
 import {
   buildMatchDayExportData,
   getGridMatchesWithInterveningByes,
@@ -358,6 +359,20 @@ function MatchLineupCard({
               >
                 {match.location || 'Location TBD'}
               </span>
+              {match.courts && (
+                <>
+                  <span className="text-stone-300">·</span>
+                  <span
+                    className={
+                      match.changedFields.includes('Courts')
+                        ? 'bg-[#fef08a] text-amber-950 font-semibold px-1 rounded whitespace-nowrap'
+                        : 'rounded bg-sky-50 border border-sky-200 text-sky-900 font-semibold px-1.5 py-0 text-[10px] whitespace-nowrap'
+                    }
+                  >
+                    {formatCourtsLabel(match.courts)}
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[9.5px] font-bold">

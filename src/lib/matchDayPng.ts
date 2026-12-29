@@ -7,7 +7,11 @@ import type {
 } from '../types/schedule';
 import { formatRating } from './mixedDoubles';
 import { getFirstName } from './ballAssignments';
-import { getAssignedLineNumber, getMatchAvailabilitySummary } from './sheetParser';
+import {
+  formatCourtsLabel,
+  getAssignedLineNumber,
+  getMatchAvailabilitySummary,
+} from './sheetParser';
 import {
   buildMatchDayExportData,
   buildMatchDayFilename,
@@ -650,14 +654,56 @@ function renderMatchCard(
       ctx.fillText('  ·  ', lx, cardTop + 47);
       lx += ctx.measureText('  ·  ').width;
 
-      const locMaxW = Math.max(100, innerW - (lx - innerX) - 250);
+      const courtsLabel = match.courts ? formatCourtsLabel(match.courts) : '';
+      const courtsChanged = match.changedFields.includes('Courts');
+      const sepText = '  ·  ';
+      ctx.font = font(11.5, 600);
+      const sepW = courtsLabel ? Math.ceil(ctx.measureText(sepText).width) : 0;
+      const courtsW = courtsLabel
+        ? courtsChanged
+          ? (() => {
+              ctx.font = font(10.5, 700);
+              return Math.ceil(ctx.measureText(courtsLabel).width) + 8;
+            })()
+          : measurePillWidth(ctx, courtsLabel, { fontSpec: font(9.5, 700), padX: 6 })
+        : 0;
+      const locMaxW = Math.max(80, innerW - (lx - innerX) - 250 - sepW - courtsW);
+      ctx.font = font(11.5, 600);
       const locText = truncateText(ctx, match.location || 'Location TBD', locMaxW);
-      drawHighlightedTextSegment(ctx, lx, cardTop + 47, locText, {
+      const drawnLocW = drawHighlightedTextSegment(ctx, lx, cardTop + 47, locText, {
         fontSpec: font(11.5, 600),
         textColor: '#44403c',
         highlight: match.changedFields.includes('Location'),
         draw: true,
       });
+      if (courtsLabel) {
+        lx += drawnLocW;
+        ctx.font = font(11.5, 600);
+        ctx.fillStyle = '#a8a29e';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sepText, lx, cardTop + 47);
+        lx += sepW;
+        if (courtsChanged) {
+          drawHighlightedTextSegment(ctx, lx, cardTop + 47, courtsLabel, {
+            fontSpec: font(10.5, 700),
+            textColor: '#78350f',
+            highlight: true,
+            draw: true,
+          });
+        } else {
+          drawPill(ctx, lx, cardTop + 38.5, courtsLabel, {
+            bg: '#f0f9ff',
+            borderColor: '#bae6fd',
+            textColor: '#0c4a6e',
+            fontSpec: font(9.5, 700),
+            padX: 6,
+            height: 17,
+            radius: 4,
+            draw: true,
+          });
+        }
+      }
 
       const statusText = matchData.hasAssignedLineup
         ? matchData.assignedHasErrors
@@ -1188,9 +1234,11 @@ function renderSelectedWeeksGrid(
   const timeRowH = 20;
   const oppRowH = 22;
   const locRowH = 22;
+  const courtsRowH = data.hasCourts ? 19 : 0;
   const ballsRowH = data.hasHomeOrAway ? 32 : 0;
   const rosterHeaderH = 22;
-  const metaHeaderH = halvesRowH + dateRowH + timeRowH + oppRowH + locRowH + ballsRowH;
+  const metaHeaderH =
+    halvesRowH + dateRowH + timeRowH + oppRowH + locRowH + courtsRowH + ballsRowH;
   const headerH = metaHeaderH + rosterHeaderH;
   const sectionRowH = 20;
   const playerRowH = 30;
@@ -1336,6 +1384,19 @@ function renderSelectedWeeksGrid(
     rowY += locRowH;
     hBorders.push(rowY);
 
+    // 5b. Courts row
+    const courtsY = rowY;
+    if (data.hasCourts) {
+      ctx.fillStyle = '#f0f9ff';
+      ctx.fillRect(tableX, courtsY, contentWidth, courtsRowH);
+      ctx.font = font(9, 600);
+      ctx.fillStyle = '#0c4a6e';
+      ctx.textAlign = 'right';
+      ctx.fillText('Courts', tableX + leftColsW - 8, courtsY + courtsRowH / 2);
+      rowY += courtsRowH;
+      hBorders.push(rowY);
+    }
+
     // 6. Balls row
     const ballsY = rowY;
     if (data.hasHomeOrAway) {
@@ -1440,6 +1501,28 @@ function renderSelectedWeeksGrid(
         midX,
         locY + locRowH / 2
       );
+
+      // Courts cell
+      if (data.hasCourts) {
+        const courtsBg = m.changedFields.includes('Courts')
+          ? '#fef08a'
+          : m.isTentativeMatch
+            ? '#e5e7eb'
+            : '#f0f9ff';
+        ctx.fillStyle = courtsBg;
+        ctx.fillRect(cx, courtsY, colW, courtsRowH);
+        ctx.font = font(8, m.changedFields.includes('Courts') ? 700 : 600);
+        ctx.fillStyle = m.changedFields.includes('Courts')
+          ? '#451a03'
+          : m.isTentativeMatch
+            ? '#1f2937'
+            : '#0c4a6e';
+        ctx.fillText(
+          truncateText(ctx, m.isBye || !m.courts ? '—' : m.courts, colW - 8),
+          midX,
+          courtsY + courtsRowH / 2
+        );
+      }
 
       // Balls cell
       if (data.hasHomeOrAway) {

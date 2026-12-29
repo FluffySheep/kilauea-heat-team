@@ -9,6 +9,7 @@ import type {
   SeasonHalf,
 } from '../types/schedule';
 import {
+  formatCourtsLabel,
   getAssignedLineNumber,
   getMatchAvailabilitySummary,
   getMatchConfirmationSummary,
@@ -164,6 +165,7 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
   const allVisibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
   const matches = propMatches ?? allVisibleMatches;
   const ballPlan = computeScheduleBallPlan(schedule);
+  const hasCourts = matches.some((m) => !m.isBye && Boolean(m.courts));
   const confByMatchCol: Record<number, MatchConfirmationSummary> = {};
   for (const match of matches) {
     confByMatchCol[match.colIndex] = getMatchConfirmationSummary(
@@ -347,7 +349,11 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
               </tr>
 
               {/* Location */}
-              <tr className="border-b border-stone-200 bg-[#e6f3f8]/60">
+              <tr
+                className={`border-b bg-[#e6f3f8]/60 ${
+                  hasCourts ? 'border-sky-200/60' : 'border-stone-200'
+                }`}
+              >
                 <th
                   colSpan={2}
                   className="sticky left-0 z-20 bg-[#e6f3f8] px-2 py-1 text-right font-semibold text-sky-900 text-[11px] border-r border-stone-200 sticky-col-shadow"
@@ -373,6 +379,36 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
                   </td>
                 ))}
               </tr>
+
+              {/* Courts */}
+              {hasCourts && (
+                <tr className="border-b border-stone-200 bg-[#f0f9ff]/70">
+                  <th
+                    colSpan={2}
+                    className="sticky left-0 z-20 bg-[#f0f9ff] px-2 py-1 text-right font-semibold text-sky-900/90 text-[11px] border-r border-stone-200 sticky-col-shadow"
+                  >
+                    Courts
+                  </th>
+                  <th className="bg-[#f0f9ff] border-r-2 border-stone-300" />
+                  {matches.map((match) => (
+                    <td
+                      key={match.colIndex}
+                      title={match.courts ? formatCourtsLabel(match.courts) : undefined}
+                      className={`px-1.5 py-1 text-center last:border-r-0 ${
+                        match.changedFields.includes('Courts')
+                          ? 'bg-[#fef08a] text-amber-950 font-semibold border-r border-sky-200/50'
+                          : match.isTentativeMatch
+                            ? 'bg-gray-200/80 text-gray-800 font-medium border-r border-gray-300/80'
+                            : 'text-sky-900 font-medium border-r border-sky-200/50'
+                      }`}
+                    >
+                      <div className="tabular-nums whitespace-nowrap">
+                        {match.isBye || !match.courts ? '—' : match.courts}
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              )}
 
               {/* Balls (Home vs Away) */}
               {ballPlan.hasHomeOrAway && (
