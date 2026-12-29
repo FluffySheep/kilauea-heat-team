@@ -51,15 +51,36 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getByText('1/3 lines ≤ 7.0')).toBeInTheDocument();
   });
 
-  it('renders WaiversTable in its own view with signed/pending summary', () => {
+  it('renders WaiversTable in its own view with signed/pending summary and merged Balls on-hand column', () => {
     render(<WaiversTable schedule={schedule} />);
     expect(screen.getByText('5 of 11 signed')).toBeInTheDocument();
     expect(screen.getByText('6 pending')).toBeInTheDocument();
+    expect(screen.getByText('Balls on hand: 7')).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Rank',
+      'Name',
+      'Waiver',
+      'Balls',
+    ]);
     expect(screen.getAllByText('Signed')).toHaveLength(5);
     expect(screen.getAllByText('Pending')).toHaveLength(6);
   });
 
-  it('switches to Team Checklist tab, omits Matchups tab, and calls window.print when Print is clicked', async () => {
+  it('omits Balls column in WaiversTable when balls data is absent', () => {
+    const withoutBalls = parseSchedulePayload(
+      { ...TEST_SCHEDULE_PAYLOAD, balls: null },
+      new Date('2026-12-19T20:00:00Z')
+    );
+    render(<WaiversTable schedule={withoutBalls} />);
+    expect(screen.queryByText(/balls on hand/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Rank',
+      'Name',
+      'Waiver',
+    ]);
+  });
+
+  it('switches to Team Checklist tab, omits Matchups and Balls tabs, and calls window.print when Print is clicked', async () => {
     const user = userEvent.setup();
     vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
     vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
@@ -71,7 +92,10 @@ describe('Simplified schedule & waivers views', () => {
 
     await user.click(await screen.findByRole('tab', { name: /team checklist/i }));
     expect(screen.getByText('5 of 11 signed')).toBeInTheDocument();
+    expect(screen.getByText('Balls on hand: 7')).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /matchups/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /^balls$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Next Match Confirmations')).not.toBeInTheDocument();
     expect(container.querySelectorAll('a[href^="tel:"]')).toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: /print/i }));
@@ -129,7 +153,7 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.getByText('1 not sent')).toBeInTheDocument();
 
     const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
-    expect(headers).toEqual(['Rank', 'Name', 'Waiver', 'Schedule Sent']);
+    expect(headers).toEqual(['Rank', 'Name', 'Waiver', 'Schedule Sent', 'Balls']);
 
     expect(screen.getAllByText('Sent')).toHaveLength(2);
     expect(screen.getByText('Partial')).toBeInTheDocument();
@@ -234,6 +258,7 @@ describe('Simplified schedule & waivers views', () => {
       'Name',
       'Waiver',
       'Schedule Sent',
+      'Balls',
     ]);
   });
 
@@ -416,5 +441,40 @@ describe('Simplified schedule & waivers views', () => {
     const awayCard = screen.getByText(/10-Jan/).closest('article')!;
     expect(awayCard).not.toHaveTextContent('Use balls');
     expect(awayCard).not.toHaveTextContent('Use ball');
+  });
+
+  it('renders inline confirmations in ScheduleTable and MatchList without a top card', () => {
+    const withPartialConfirmations = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: [
+        ...TEST_SCHEDULE_PAYLOAD.rows.map((row, rIdx) => {
+          if (rIdx === 12) return row.map((c, cIdx) => (cIdx === 3 ? 'Line 1 ✓' : c));
+          if (rIdx === 17) return row.map((c, cIdx) => (cIdx === 3 ? 'Line 3 ✓' : c));
+          return row;
+        }),
+        ['Line # ✓ = Confirmed playing', ...Array(16).fill('')],
+      ],
+      backgrounds: [
+        ...TEST_SCHEDULE_PAYLOAD.backgrounds,
+        Array(17).fill('#ffffff'),
+      ],
+    };
+    const parsedPartial = parseSchedulePayload(
+      withPartialConfirmations,
+      new Date('2026-12-19T20:00:00Z')
+    );
+
+    const { unmount: unmountGrid } = render(<ScheduleTable schedule={parsedPartial} />);
+    expect(screen.getAllByTitle('Confirmed playing')).toHaveLength(2);
+    expect(screen.getAllByTitle('Pending confirmation')).toHaveLength(4);
+    expect(screen.getByText('2/6 ✓')).toBeInTheDocument();
+    expect(screen.getByText('Line # ✓ = Confirmed playing')).toBeInTheDocument();
+    expect(screen.getByText('= Pending confirmation')).toBeInTheDocument();
+    unmountGrid();
+
+    render(<MatchList schedule={parsedPartial} />);
+    expect(screen.getByText('2/6 confirmed')).toBeInTheDocument();
+    expect(screen.getAllByTitle('Confirmed playing').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Line # ✓ = Confirmed playing')).toBeInTheDocument();
   });
 });

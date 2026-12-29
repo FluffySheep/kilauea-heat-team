@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyAvailabilityCell,
   getMatchAvailabilitySummary,
+  getMatchConfirmationSummary,
   getVisibleScheduleMatches,
   isGreenHighlight,
   isYellowHighlight,
@@ -114,8 +115,86 @@ describe('classifyAvailabilityCell', () => {
         status: 'assigned',
         label: raw,
         isTentativeLineup: true,
+        isConfirmed: false,
       });
     }
+  });
+
+  it('detects confirmation markers on assigned lineups and strips them from label', () => {
+    expect(classifyAvailabilityCell('Line 1 ✓', '#ffffff')).toMatchObject({
+      rawValue: 'Line 1 ✓',
+      status: 'assigned',
+      label: 'Line 1',
+      isConfirmed: true,
+      isTentativeLineup: false,
+    });
+    expect(classifyAvailabilityCell('Line 2 ✅', '#ffffff')).toMatchObject({
+      rawValue: 'Line 2 ✅',
+      status: 'assigned',
+      label: 'Line 2',
+      isConfirmed: true,
+      isTentativeLineup: false,
+    });
+    expect(classifyAvailabilityCell('Line 3 (confirmed)', '#ffffff')).toMatchObject({
+      rawValue: 'Line 3 (confirmed)',
+      status: 'assigned',
+      label: 'Line 3',
+      isConfirmed: true,
+      isTentativeLineup: false,
+    });
+    expect(classifyAvailabilityCell('Line 1', '#ffffff')).toMatchObject({
+      status: 'assigned',
+      label: 'Line 1',
+      isConfirmed: false,
+    });
+    expect(classifyAvailabilityCell('X', '#ffffff').isConfirmed).toBe(false);
+  });
+});
+
+describe('getMatchConfirmationSummary', () => {
+  it('computes partial, all-confirmed, and empty confirmation summaries', () => {
+    const partialPayload = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: TEST_SCHEDULE_PAYLOAD.rows.map((row, rIdx) => {
+        if (rIdx === 12) return row.map((c, cIdx) => (cIdx === 3 ? 'Line 1 ✓' : c));
+        if (rIdx === 17) return row.map((c, cIdx) => (cIdx === 3 ? 'Line 3 ✓' : c));
+        return row;
+      }),
+    };
+    const partial = parseSchedulePayload(partialPayload, new Date('2026-12-19T20:00:00Z'));
+    const wk1 = getMatchConfirmationSummary(partial.players, partial.matches[0].colIndex);
+    expect(wk1.totalAssigned).toBe(6);
+    expect(wk1.confirmedCount).toBe(2);
+    expect(wk1.pendingCount).toBe(4);
+    expect(wk1.allConfirmed).toBe(false);
+    expect(wk1.confirmed.map((p) => p.name)).toEqual(['Daniel Cho', 'Kai Nakamura']);
+
+    const byeCol = partial.matches[3].colIndex;
+    const byeSummary = getMatchConfirmationSummary(partial.players, byeCol);
+    expect(byeSummary).toMatchObject({
+      totalAssigned: 0,
+      confirmedCount: 0,
+      pendingCount: 0,
+      allConfirmed: false,
+    });
+
+    const allConfirmedPayload = {
+      ...TEST_SCHEDULE_PAYLOAD,
+      rows: TEST_SCHEDULE_PAYLOAD.rows.map((row, rIdx) => {
+        if (rIdx >= 6 && rIdx <= 17 && row[3]?.startsWith('Line')) {
+          return row.map((c, cIdx) => (cIdx === 3 ? `${c} ✓` : c));
+        }
+        return row;
+      }),
+    };
+    const allParsed = parseSchedulePayload(allConfirmedPayload, new Date('2026-12-19T20:00:00Z'));
+    const allWk1 = getMatchConfirmationSummary(allParsed.players, allParsed.matches[0].colIndex);
+    expect(allWk1).toMatchObject({
+      totalAssigned: 6,
+      confirmedCount: 6,
+      pendingCount: 0,
+      allConfirmed: true,
+    });
   });
 });
 

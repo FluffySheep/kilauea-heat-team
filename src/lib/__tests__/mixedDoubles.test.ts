@@ -41,6 +41,7 @@ function makePlayer(
         isScheduleChange: false,
         isLineupHighlight: false,
         isTentativeLineup: status === 'assigned' && /\?$/.test(cellVal.trim()),
+        isConfirmed: status === 'assigned' && /[✓✔☑✅]|\bconfirmed\b/iu.test(cellVal),
       },
     },
   };
@@ -117,5 +118,19 @@ describe('mixedDoubles', () => {
     expect(lines[0]).toMatchObject({ lineLabel: 'Line 1', combinedRating: 7.0, isValid: true });
     expect(lines[1]).toMatchObject({ lineLabel: 'Line 2', combinedRating: 7.0, isValid: true });
     expect(lines[2]).toMatchObject({ lineLabel: 'Line 3', combinedRating: 6.5, isValid: true });
+  });
+
+  it('pairs confirmed lineup cells (Line 1 ✓) with unmarked partners identically to Line 1', () => {
+    const players: PlayerRow[] = [
+      makePlayer('w1', 'women', '3.0', 'W1', 'Line 1'),
+      makePlayer('m1', 'men', '4.0', 'M1', 'Line 1 ✓'),
+      makePlayer('w2', 'women', '3.5', 'W2', 'Line 2 ✅'),
+      makePlayer('m2', 'men', '3.5', 'M2', 'Line 2 (confirmed)'),
+    ];
+
+    const lines = analyzeAssignedLineups(players, 3, 7.0);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ lineLabel: 'Line 1', combinedRating: 7.0, isValid: true });
+    expect(lines[1]).toMatchObject({ lineLabel: 'Line 2', combinedRating: 7.0, isValid: true });
   });
 });

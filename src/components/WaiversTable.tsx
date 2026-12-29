@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
-import type { ParsedSchedule, WaiverEntry } from '../types/schedule';
+import type { ParsedSchedule, PlayerBallBalance, WaiverEntry } from '../types/schedule';
+import { normalizePlayerKey } from '../lib/ballAssignments';
 
 interface WaiversTableProps {
   schedule: ParsedSchedule;
@@ -34,8 +35,15 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
   const availPartialCount = waivers.filter((w) => w.availabilityStatus === 'partial').length;
   const availPendingCount = waivers.filter((w) => w.availabilityStatus === 'pending').length;
   const hasNotes = waivers.some((w) => Boolean(w.notes));
+  const hasBalls = schedule.balls.players.length > 0;
+  const targetPerPlayer = schedule.balls.targetPerPlayer;
+  const totalBallsOnHand = schedule.balls.players.reduce((sum, p) => sum + p.onHand, 0);
+  const ballsByPlayer = new Map<string, PlayerBallBalance>();
+  for (const p of schedule.balls.players) {
+    ballsByPlayer.set(normalizePlayerKey(p.name), p);
+  }
 
-  const colCount = 3 + (hasAvailability ? 1 : 0) + (hasNotes ? 1 : 0);
+  const colCount = 3 + (hasAvailability ? 1 : 0) + (hasBalls ? 1 : 0) + (hasNotes ? 1 : 0);
 
   const women = waivers.filter((w) => w.group === 'women');
   const men = waivers.filter((w) => w.group === 'men');
@@ -68,7 +76,7 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
 
   return (
     <div
-      className={`space-y-3 print:space-y-1.5 print:max-w-none ${hasAvailability || hasNotes ? 'max-w-3xl' : 'max-w-2xl'}`}
+      className={`space-y-3 print:space-y-1.5 print:max-w-none ${hasAvailability || hasBalls || hasNotes ? 'max-w-3xl' : 'max-w-2xl'}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 tabular-nums px-1 print:gap-x-2 print:text-[9.5px] print:text-stone-800 print:px-0">
         <span className="hidden print:inline font-extrabold uppercase tracking-wide text-stone-900">
@@ -93,6 +101,14 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
             {availPendingCount > 0 && (
               <span className="text-red-600 font-semibold">{availPendingCount} not sent</span>
             )}
+          </>
+        )}
+        {hasBalls && (
+          <>
+            <span className="text-stone-300" aria-hidden="true">·</span>
+            <span className="font-bold text-stone-900">
+              Balls on hand: {totalBallsOnHand}
+            </span>
           </>
         )}
       </div>
@@ -120,6 +136,11 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
                     Schedule Sent
                   </th>
                 )}
+                {hasBalls && (
+                  <th className="px-2 sm:px-3 py-2 font-bold text-right whitespace-nowrap">
+                    Balls
+                  </th>
+                )}
                 {hasNotes && <th className="px-2 sm:px-3 py-2 font-bold">Notes</th>}
               </tr>
             </thead>
@@ -140,6 +161,11 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
                       {hasAvailability && (
                         <td className="px-2 sm:px-3 py-1 text-right font-semibold text-[10px] uppercase tracking-wide opacity-80 whitespace-nowrap">
                           <span className="hidden print:inline">Schedule Sent</span>
+                        </td>
+                      )}
+                      {hasBalls && (
+                        <td className="px-2 sm:px-3 py-1 text-right font-semibold text-[10px] uppercase tracking-wide opacity-80 whitespace-nowrap">
+                          <span className="hidden print:inline">Balls</span>
                         </td>
                       )}
                       {hasNotes && (
@@ -206,6 +232,29 @@ export function WaiversTable({ schedule }: WaiversTableProps) {
                         )}
                       </td>
                     )}
+                    {hasBalls && (() => {
+                      const ballEntry = ballsByPlayer.get(normalizePlayerKey(entry.name));
+                      const onHand = ballEntry ? ballEntry.onHand : null;
+                      return (
+                        <td className="px-2 sm:px-3 py-2.5 text-right whitespace-nowrap tabular-nums">
+                          {onHand === null ? (
+                            <span className="text-stone-400 font-medium">—</span>
+                          ) : onHand >= targetPerPlayer ? (
+                            <span className="inline-flex items-center justify-center min-w-[26px] rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-bold text-emerald-700 print:px-1.5 print:py-0 print:text-[8.5px]">
+                              {onHand}
+                            </span>
+                          ) : onHand > 0 ? (
+                            <span className="inline-flex items-center justify-center min-w-[26px] rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-bold text-amber-800 print:px-1.5 print:py-0 print:text-[8.5px]">
+                              {onHand}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center justify-center min-w-[26px] rounded-full bg-stone-100 px-2 py-0.5 font-semibold text-stone-500 print:px-1.5 print:py-0 print:text-[8.5px]">
+                              {onHand}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })()}
                     {hasNotes && <td className="px-2 sm:px-3 py-2.5 text-stone-600">{entry.notes}</td>}
                   </tr>
                 ))}

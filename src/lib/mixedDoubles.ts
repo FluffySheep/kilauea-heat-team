@@ -1,4 +1,5 @@
 import type { PlayerRow } from '../types/schedule';
+import { stripConfirmationMarkers } from './sheetParser';
 
 export const DEFAULT_MAX_COMBINED_NTRP = 7.0;
 export const REQUIRED_MIXED_LINES = 3;
@@ -113,7 +114,7 @@ export function findOptimalMixedPairings(
 }
 
 function normalizeLineLabel(raw: string): { key: string; label: string; sortOrder: number } | null {
-  const trimmed = (raw || '').trim();
+  const trimmed = stripConfirmationMarkers(raw);
   if (!trimmed) return null;
 
   const numbered = trimmed.match(/^(?:line|court|match|mix|mixed|c|d|l|#)?\s*([1-9])\s*\??$/i);

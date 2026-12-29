@@ -47,6 +47,16 @@ export interface AvailabilityCell {
   isScheduleChange: boolean;
   isLineupHighlight: boolean;
   isTentativeLineup: boolean;
+  isConfirmed: boolean;
+}
+
+export interface MatchConfirmationSummary {
+  confirmed: PlayerRow[];
+  pending: PlayerRow[];
+  totalAssigned: number;
+  confirmedCount: number;
+  pendingCount: number;
+  allConfirmed: boolean;
 }
 
 export interface PlayerRow {

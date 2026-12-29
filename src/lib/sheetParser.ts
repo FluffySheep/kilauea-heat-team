@@ -8,6 +8,7 @@ import type {
   BallStockStatus,
   LegendItem,
   MatchColumn,
+  MatchConfirmationSummary,
   MatchVenueType,
   ParsedSchedule,
   PlayerBallBalance,
@@ -160,6 +161,17 @@ export function getAssignedLineNumber(label: string): 1 | 2 | 3 | null {
   return n === 1 || n === 2 || n === 3 ? n : null;
 }
 
+export const CONFIRMATION_MARKER_REGEX = /(?:[✓✔☑✅]|\(\s*confirmed\s*\)|\bconfirmed\b)/iu;
+
+export function stripConfirmationMarkers(raw: string): string {
+  return (raw || '')
+    .replace(/[✓✔☑✅\uFE0F]/gu, '')
+    .replace(/\(\s*confirmed\s*\)/gi, '')
+    .replace(/\bconfirmed\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function classifyAvailabilityCell(
   rawValue: string,
   bgHex: string
@@ -178,6 +190,7 @@ export function classifyAvailabilityCell(
       isScheduleChange,
       isLineupHighlight,
       isTentativeLineup: false,
+      isConfirmed: false,
     };
   }
 
@@ -210,7 +223,12 @@ export function classifyAvailabilityCell(
     label = 'Available';
   }
 
-  const isTentativeLineup = status === 'assigned' && /\?$/.test(trimmed);
+  const isConfirmed = status === 'assigned' && CONFIRMATION_MARKER_REGEX.test(trimmed);
+  if (isConfirmed) {
+    label = stripConfirmationMarkers(trimmed) || 'Playing';
+  }
+
+  const isTentativeLineup = status === 'assigned' && /\?$/.test(label);
 
   return {
     rawValue: trimmed,
@@ -220,6 +238,7 @@ export function classifyAvailabilityCell(
     isScheduleChange,
     isLineupHighlight,
     isTentativeLineup,
+    isConfirmed,
   };
 }
 
@@ -1113,6 +1132,34 @@ export function getMatchAvailabilitySummary(
     menTotal,
     totalUnavailable,
     assignedCount,
+  };
+}
+
+export function getMatchConfirmationSummary(
+  players: PlayerRow[],
+  colIndex: number
+): MatchConfirmationSummary {
+  const confirmed: PlayerRow[] = [];
+  const pending: PlayerRow[] = [];
+
+  for (const player of players) {
+    const cell = player.cells[colIndex];
+    if (cell?.status !== 'assigned') continue;
+    if (cell.isConfirmed) {
+      confirmed.push(player);
+    } else {
+      pending.push(player);
+    }
+  }
+
+  const totalAssigned = confirmed.length + pending.length;
+  return {
+    confirmed,
+    pending,
+    totalAssigned,
+    confirmedCount: confirmed.length,
+    pendingCount: pending.length,
+    allConfirmed: totalAssigned > 0 && pending.length === 0,
   };
 }
 

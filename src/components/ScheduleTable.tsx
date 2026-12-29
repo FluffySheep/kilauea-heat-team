@@ -1,9 +1,17 @@
 import { Fragment } from 'react';
-import { CircleDot } from 'lucide-react';
-import type { AvailabilityCell, MatchColumn, ParsedSchedule, PlayerRow, SeasonHalf } from '../types/schedule';
+import { CheckCircle2, CircleDot, Clock } from 'lucide-react';
+import type {
+  AvailabilityCell,
+  MatchColumn,
+  MatchConfirmationSummary,
+  ParsedSchedule,
+  PlayerRow,
+  SeasonHalf,
+} from '../types/schedule';
 import {
   getAssignedLineNumber,
   getMatchAvailabilitySummary,
+  getMatchConfirmationSummary,
   getVisibleScheduleMatches,
 } from '../lib/sheetParser';
 import { computeScheduleBallPlan, getFirstName } from '../lib/ballAssignments';
@@ -62,7 +70,8 @@ function getLineCellTintClass(
 
 function renderCellContent(
   cell: AvailabilityCell | undefined,
-  isBallProvider = false
+  isBallProvider = false,
+  showConfirmationIcon = false
 ) {
   if (!cell || (cell.status === 'available' && !cell.label)) {
     return null;
@@ -95,10 +104,37 @@ function renderCellContent(
       {cell.label}
     </span>
   );
+  const pillWithConfirmation =
+    cell.status === 'assigned' && (showConfirmationIcon || cell.isConfirmed) ? (
+      <span className="inline-flex items-center gap-1 print:gap-0.5">
+        {pill}
+        {cell.isConfirmed ? (
+          <span
+            title="Confirmed playing"
+            className="inline-flex items-center text-emerald-600"
+          >
+            <CheckCircle2
+              className="h-3.5 w-3.5 shrink-0 print:h-2.5 print:w-2.5"
+              aria-hidden="true"
+            />
+          </span>
+        ) : (
+          <span
+            title="Pending confirmation"
+            className="inline-flex items-center text-amber-500 print:hidden"
+          >
+            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          </span>
+        )}
+      </span>
+    ) : (
+      pill
+    );
+
   if (cell.status === 'assigned' && isBallProvider) {
     return (
       <span className="inline-flex flex-col items-center gap-0.5 print:gap-0">
-        {pill}
+        {pillWithConfirmation}
         <span
           title="Use your balls (Home game)"
           className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1 py-0 text-[9px] font-bold leading-tight whitespace-nowrap print:px-1 print:py-0 print:text-[7.5px]"
@@ -109,7 +145,7 @@ function renderCellContent(
       </span>
     );
   }
-  return pill;
+  return pillWithConfirmation;
 }
 
 export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableProps) {
@@ -128,6 +164,17 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
   const allVisibleMatches = getVisibleScheduleMatches(schedule.matches, schedule.players);
   const matches = propMatches ?? allVisibleMatches;
   const ballPlan = computeScheduleBallPlan(schedule);
+  const confByMatchCol: Record<number, MatchConfirmationSummary> = {};
+  for (const match of matches) {
+    confByMatchCol[match.colIndex] = getMatchConfirmationSummary(
+      schedule.players,
+      match.colIndex
+    );
+  }
+  const hasAnyConfirmationIcons = matches.some((m) => {
+    const conf = confByMatchCol[m.colIndex];
+    return Boolean(conf && conf.totalAssigned > 0 && (m.isNext || conf.confirmedCount > 0));
+  });
 
   const hasHalves =
     (allVisibleMatches.some((m) => m.half === 'first') &&
@@ -214,29 +261,43 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
                 >
                   Date
                 </th>
-                {matches.map((match) => (
-                  <th
-                    key={match.colIndex}
-                    className={`min-w-[94px] px-2 py-2 text-center font-bold tabular-nums last:border-r-0 ${
-                      match.changedFields.includes('Date')
-                        ? 'bg-[#fef08a] text-amber-950 border-r border-stone-200/70'
-                        : match.isNext
-                          ? 'bg-[#fff3ef] text-[#b83b24] border-r border-stone-200/70'
-                          : match.isTentativeMatch
-                            ? 'bg-gray-200 text-gray-800 border-r border-gray-300/80'
-                            : 'text-stone-900 border-r border-stone-200/70'
-                    }`}
-                  >
-                    <div>{match.dateLabel}</div>
-                    {match.isNext ? (
-                      <div className="text-[10px] font-semibold uppercase tracking-wide">Next</div>
-                    ) : match.isTentativeMatch ? (
-                      <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-600">
-                        Tentative
-                      </div>
-                    ) : null}
-                  </th>
-                ))}
+                {matches.map((match) => {
+                  const conf = confByMatchCol[match.colIndex];
+                  const showConf = conf.totalAssigned > 0 && (match.isNext || conf.confirmedCount > 0);
+                  return (
+                    <th
+                      key={match.colIndex}
+                      className={`min-w-[94px] px-2 py-2 text-center font-bold tabular-nums last:border-r-0 ${
+                        match.changedFields.includes('Date')
+                          ? 'bg-[#fef08a] text-amber-950 border-r border-stone-200/70'
+                          : match.isNext
+                            ? 'bg-[#fff3ef] text-[#b83b24] border-r border-stone-200/70'
+                            : match.isTentativeMatch
+                              ? 'bg-gray-200 text-gray-800 border-r border-gray-300/80'
+                              : 'text-stone-900 border-r border-stone-200/70'
+                      }`}
+                    >
+                      <div>{match.dateLabel}</div>
+                      {match.isNext ? (
+                        <div className="text-[10px] font-semibold uppercase tracking-wide">Next</div>
+                      ) : match.isTentativeMatch ? (
+                        <div className="text-[9px] font-semibold uppercase tracking-wide text-gray-600">
+                          Tentative
+                        </div>
+                      ) : null}
+                      {showConf && (
+                        <div
+                          title={`${conf.confirmedCount} of ${conf.totalAssigned} players confirmed`}
+                          className={`mt-0.5 text-[9.5px] font-bold tabular-nums print:hidden ${
+                            conf.allConfirmed ? 'text-emerald-700' : 'text-amber-700'
+                          }`}
+                        >
+                          {conf.confirmedCount}/{conf.totalAssigned} ✓
+                        </div>
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
 
               {/* Time */}
@@ -534,6 +595,10 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
                           match.venueType === 'home' &&
                             ballPlan.byMatchCol[match.colIndex]?.providersByPlayerId[player.id]
                         );
+                        const conf = confByMatchCol[match.colIndex];
+                        const showConfirmationIcon = Boolean(
+                          match.isNext || (conf && conf.confirmedCount > 0)
+                        );
                         return (
                           <td
                             key={match.colIndex}
@@ -543,7 +608,7 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
                                 : 'border-stone-100'
                             } ${getLineCellTintClass(cell, match.isTentativeMatch)}`}
                           >
-                            {renderCellContent(cell, isBallProvider)}
+                            {renderCellContent(cell, isBallProvider, showConfirmationIcon)}
                           </td>
                         );
                       })}
@@ -578,9 +643,21 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
                 L?
               </span>
             )}
+            {/^line\s*#\s*[✓✔✅]\s*=/i.test(item.text.trim()) && (
+              <CheckCircle2
+                className="h-3.5 w-3.5 shrink-0 text-emerald-600"
+                aria-hidden="true"
+              />
+            )}
             <span>{item.text}</span>
           </span>
         ))}
+        {hasAnyConfirmationIcons && (
+          <span className="inline-flex items-center gap-1.5 print:hidden">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />
+            <span>= Pending confirmation</span>
+          </span>
+        )}
         {ballPlan.hasHomeOrAway && (
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1 py-0.2 text-[10px] font-bold leading-tight">

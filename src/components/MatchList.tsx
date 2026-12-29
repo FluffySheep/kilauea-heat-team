@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, CircleDot } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, CircleDot, Clock } from 'lucide-react';
 import type { ParsedSchedule, PlayerRow } from '../types/schedule';
 import {
   getAssignedLineNumber,
   getMatchAvailabilitySummary,
+  getMatchConfirmationSummary,
   getVisibleScheduleMatches,
 } from '../lib/sheetParser';
 import {
@@ -67,6 +68,11 @@ export function MatchList({ schedule }: MatchListProps) {
       {matches.map((match) => {
         const summary = getMatchAvailabilitySummary(schedule.players, match.colIndex);
         const analysis = analyzeMatchPairings(schedule.players, match.colIndex, maxCombined);
+        const confSummary = getMatchConfirmationSummary(schedule.players, match.colIndex);
+        const showConfirmations =
+          !match.isBye &&
+          analysis.hasAssignedLineup &&
+          (match.isNext || confSummary.confirmedCount > 0);
         const matchBallPlan = ballPlan.byMatchCol[match.colIndex];
         const isOpen = Boolean(expanded[match.colIndex]);
         const hasLineIssue = analysis.hasAssignedLineup
@@ -214,6 +220,24 @@ export function MatchList({ schedule }: MatchListProps) {
                       : `${Math.min(analysis.maxLegalLines, analysis.requiredLines)}/${analysis.requiredLines} lines ≤ ${limitLabel}`}
                   </span>
                 )}
+                {showConfirmations && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-semibold ${
+                      confSummary.allConfirmed
+                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                        : 'bg-amber-50 border border-amber-200 text-amber-800'
+                    }`}
+                  >
+                    {confSummary.allConfirmed ? (
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <Clock className="h-3 w-3 shrink-0" />
+                    )}
+                    <span>
+                      {confSummary.confirmedCount}/{confSummary.totalAssigned} confirmed
+                    </span>
+                  </span>
+                )}
               </div>
 
               {!match.isBye && match.venueType === 'away' && (
@@ -286,8 +310,26 @@ export function MatchList({ schedule }: MatchListProps) {
                           >
                             <span className="inline-flex flex-wrap items-center gap-1">
                               <strong>{line.lineLabel}:</strong>
-                              <span>
-                                {woman?.name ?? 'Missing W'} ({woman?.rank ?? '—'})
+                              <span className="inline-flex items-center gap-1">
+                                <span>
+                                  {woman?.name ?? 'Missing W'} ({woman?.rank ?? '—'})
+                                </span>
+                                {showConfirmations && woman && (
+                                  <span
+                                    title={
+                                      woman.cells[match.colIndex]?.isConfirmed
+                                        ? 'Confirmed playing'
+                                        : 'Pending confirmation'
+                                    }
+                                    className={`inline-flex items-center rounded px-1 py-0 text-[9.5px] font-bold whitespace-nowrap print:hidden ${
+                                      woman.cells[match.colIndex]?.isConfirmed
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {woman.cells[match.colIndex]?.isConfirmed ? '✓' : 'Pending'}
+                                  </span>
+                                )}
                               </span>
                               {woman && courtPlan?.providerId === woman.id && (
                                 <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1.5 py-0 text-[10px] font-bold whitespace-nowrap">
@@ -296,8 +338,26 @@ export function MatchList({ schedule }: MatchListProps) {
                                 </span>
                               )}
                               <span>+</span>
-                              <span>
-                                {man?.name ?? 'Missing M'} ({man?.rank ?? '—'})
+                              <span className="inline-flex items-center gap-1">
+                                <span>
+                                  {man?.name ?? 'Missing M'} ({man?.rank ?? '—'})
+                                </span>
+                                {showConfirmations && man && (
+                                  <span
+                                    title={
+                                      man.cells[match.colIndex]?.isConfirmed
+                                        ? 'Confirmed playing'
+                                        : 'Pending confirmation'
+                                    }
+                                    className={`inline-flex items-center rounded px-1 py-0 text-[9.5px] font-bold whitespace-nowrap print:hidden ${
+                                      man.cells[match.colIndex]?.isConfirmed
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : 'bg-amber-100 text-amber-800'
+                                    }`}
+                                  >
+                                    {man.cells[match.colIndex]?.isConfirmed ? '✓' : 'Pending'}
+                                  </span>
+                                )}
                               </span>
                               {man && courtPlan?.providerId === man.id && (
                                 <span className="inline-flex items-center gap-0.5 rounded bg-lime-100 border border-lime-400 text-lime-900 px-1.5 py-0 text-[10px] font-bold whitespace-nowrap">
@@ -381,6 +441,12 @@ export function MatchList({ schedule }: MatchListProps) {
                 L?
               </span>
             )}
+            {/^line\s*#\s*[✓✔✅]\s*=/i.test(item.text.trim()) && (
+              <span className="inline-flex items-center gap-0.5 rounded bg-emerald-600 text-white px-1 py-0.2 text-[10px] font-bold leading-tight">
+                <span>L</span>
+                <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+              </span>
+            )}
             <span>{item.text}</span>
           </span>
         ))}
@@ -450,7 +516,8 @@ function CompactRosterGroup({
                   </span>
                 ) : (
                   <span
-                    className={`font-semibold shrink-0 ${
+                    title={cell?.isConfirmed ? 'Confirmed playing' : undefined}
+                    className={`inline-flex items-center gap-0.5 font-semibold shrink-0 ${
                       cell?.status === 'unavailable'
                         ? 'text-red-600'
                         : cell?.status === 'assigned'
@@ -458,7 +525,10 @@ function CompactRosterGroup({
                           : 'text-stone-400 font-normal'
                     }`}
                   >
-                    {cell?.label || 'Avail'}
+                    <span>{cell?.label || 'Avail'}</span>
+                    {cell?.status === 'assigned' && cell.isConfirmed && (
+                      <Check className="h-3 w-3 shrink-0 stroke-[3]" aria-hidden="true" />
+                    )}
                   </span>
                 )}
               </div>
