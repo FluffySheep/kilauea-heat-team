@@ -323,8 +323,12 @@ describe('matchDayExport', () => {
     expect(bothCanvas.height).toBeGreaterThan(gridCanvas.height);
     expect(gridCalls).toContain('Rank');
     expect(gridCalls).toContain('Name');
+    expect(gridCalls).toContain('Games');
+    expect(gridCalls).toContain('GAMES');
     expect(gridCalls).toContain('TEAM BALLS LEFT');
     expect(bothCalls).toContain('Rank');
+    expect(bothCalls).toContain('Games');
+    expect(bothCalls).toContain('GAMES');
     expect(bothCalls.some((t) => t.includes('Team Alpha'))).toBe(true);
     expect(bothCalls).toContain('TEAM BALLS LEFT');
   });

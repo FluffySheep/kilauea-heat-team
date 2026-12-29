@@ -58,6 +58,7 @@ export interface MatchDayBallAssignment {
 }
 
 export interface MatchDayBallRow extends PlayerBallBalance {
+  scheduledMatches: number;
   matchAssignment: {
     label: string;
     lineNumber: 1 | 2 | 3 | null;
@@ -431,6 +432,7 @@ export function buildMatchDayExportData(
 
     return {
       ...entry,
+      scheduledMatches: matchedPlayer?.scheduledMatches ?? 0,
       matchAssignment,
       matchAssignments,
       useBallsDates,

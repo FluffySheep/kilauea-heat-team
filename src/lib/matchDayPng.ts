@@ -1085,6 +1085,7 @@ function renderBallsLeftSectionCard(
     ctx.fillText(section.label.toUpperCase(), x + 12, top + headerH / 2);
 
     ctx.textAlign = 'right';
+    ctx.fillText('GAMES', x + w - 76, top + headerH / 2);
     ctx.fillText('BALLS LEFT', x + w - 12, top + headerH / 2);
 
     ctx.strokeStyle = '#e7e5e4';
@@ -1114,10 +1115,10 @@ function renderBallsLeftSectionCard(
         ? measurePillWidth(ctx, useText, { fontSpec: font(8.5, 700), padX: 5 })
         : 0;
 
-      const countReservedW = 46;
+      const countReservedW = 104;
       const nameX = x + 42;
       const maxNameW = Math.max(
-        60,
+        52,
         w - 42 - countReservedW - (useText ? useW + 8 : 0) - 10
       );
       ctx.font = font(11.5, 500);
@@ -1138,6 +1139,11 @@ function renderBallsLeftSectionCard(
           draw: true,
         });
       }
+
+      ctx.font = font(11, 700);
+      ctx.fillStyle = '#57534e';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(row.scheduledMatches), x + w - 76, midY);
 
       ctx.font = font(12.5, 800);
       ctx.fillStyle = getCountTextColor(row.onHand, targetPerPlayer);
@@ -1169,8 +1175,10 @@ function renderSelectedWeeksGrid(
 ): number {
   const rankW = 40;
   const nameW = 148;
+  const gamesW = 46;
+  const leftColsW = rankW + nameW + gamesW;
   const matchCount = data.matches.length;
-  const availW = Math.max(120, contentWidth - rankW - nameW);
+  const availW = Math.max(120, contentWidth - leftColsW);
   const colW = matchCount > 0 ? availW / matchCount : availW;
 
   const dateRowH = 26;
@@ -1221,22 +1229,24 @@ function renderSelectedWeeksGrid(
     ctx.textAlign = 'left';
     ctx.fillStyle = '#44403c';
     ctx.fillText('Name', tableX + rankW + 8, tableY + dateRowH / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('Games', tableX + rankW + nameW + gamesW / 2, tableY + dateRowH / 2);
 
     // Time / Opp / Loc row labels
     ctx.font = font(9, 600);
     ctx.fillStyle = '#a8a29e';
     ctx.textAlign = 'right';
-    ctx.fillText('Time', tableX + rankW + nameW - 8, tableY + dateRowH + timeRowH / 2);
-    ctx.fillText('Vs Team', tableX + rankW + nameW - 8, tableY + dateRowH + timeRowH + oppRowH / 2);
+    ctx.fillText('Time', tableX + leftColsW - 8, tableY + dateRowH + timeRowH / 2);
+    ctx.fillText('Vs Team', tableX + leftColsW - 8, tableY + dateRowH + timeRowH + oppRowH / 2);
 
     ctx.fillStyle = '#e6f3f8';
     ctx.fillRect(tableX, tableY + dateRowH + timeRowH + oppRowH, contentWidth, locRowH);
     ctx.fillStyle = '#0c4a6e';
-    ctx.fillText('Location', tableX + rankW + nameW - 8, tableY + dateRowH + timeRowH + oppRowH + locRowH / 2);
+    ctx.fillText('Location', tableX + leftColsW - 8, tableY + dateRowH + timeRowH + oppRowH + locRowH / 2);
 
     data.matches.forEach((matchData, idx) => {
       const m = matchData.match;
-      const cx = tableX + rankW + nameW + idx * colW;
+      const cx = tableX + leftColsW + idx * colW;
       const midX = cx + colW / 2;
 
       // Date cell
@@ -1349,7 +1359,7 @@ function renderSelectedWeeksGrid(
           ctx.textAlign = 'center';
           ctx.fillText(
             countText,
-            tableX + rankW + nameW + idx * colW + colW / 2,
+            tableX + leftColsW + idx * colW + colW / 2,
             curY + sectionRowH / 2
           );
         }
@@ -1376,9 +1386,18 @@ function renderSelectedWeeksGrid(
           curY + playerRowH / 2
         );
 
+        ctx.font = font(9, 700);
+        ctx.fillStyle = '#44403c';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          String(player.scheduledMatches),
+          tableX + rankW + nameW + gamesW / 2,
+          curY + playerRowH / 2
+        );
+
         data.matches.forEach((matchData, idx) => {
           const cell = player.cells[matchData.match.colIndex];
-          const cx = tableX + rankW + nameW + idx * colW;
+          const cx = tableX + leftColsW + idx * colW;
           const midX = cx + colW / 2;
           const isBallProvider =
             matchData.match.venueType === 'home' &&
@@ -1466,8 +1485,10 @@ function renderSelectedWeeksGrid(
     ctx.lineTo(tableX + rankW, tableY + tableH);
     ctx.moveTo(tableX + rankW + nameW, tableY);
     ctx.lineTo(tableX + rankW + nameW, tableY + tableH);
+    ctx.moveTo(tableX + leftColsW, tableY);
+    ctx.lineTo(tableX + leftColsW, tableY + tableH);
     for (let i = 1; i < matchCount; i++) {
-      const vx = tableX + rankW + nameW + i * colW;
+      const vx = tableX + leftColsW + i * colW;
       ctx.moveTo(vx, tableY);
       ctx.lineTo(vx, tableY + tableH);
     }
@@ -1717,7 +1738,7 @@ export function renderMatchDayCanvas(
 
   const logicalWidth =
     (layout === 'grid' || layout === 'both') && data.matches.length > 4
-      ? Math.max(LOGICAL_WIDTH, OUTER_PAD * 2 + 190 + data.matches.length * 116)
+      ? Math.max(LOGICAL_WIDTH, OUTER_PAD * 2 + 236 + data.matches.length * 116)
       : LOGICAL_WIDTH;
 
   const logicalHeight = renderLayout(ctx, data, layout, logicalWidth, false, 0);

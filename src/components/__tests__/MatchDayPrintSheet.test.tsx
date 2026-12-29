@@ -280,15 +280,19 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     const { rerender } = render(
       <MatchDayPrintSheet schedule={homeAwaySchedule} matches={twoMatches} layout="grid" />
     );
-    expect(screen.getByTestId('print-selected-weeks-grid')).toBeInTheDocument();
+    const gridSection = screen.getByTestId('print-selected-weeks-grid');
+    expect(gridSection).toBeInTheDocument();
+    expect(within(gridSection).getByRole('columnheader', { name: 'Games' })).toBeInTheDocument();
     expect(screen.queryByTestId('print-selected-weeks-list')).not.toBeInTheDocument();
     expect(screen.getByText('Team Balls Left')).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader', { name: 'Games' }).length).toBeGreaterThanOrEqual(2);
 
     rerender(
       <MatchDayPrintSheet schedule={homeAwaySchedule} matches={twoMatches} layout="list" />
     );
     expect(screen.queryByTestId('print-selected-weeks-grid')).not.toBeInTheDocument();
     expect(screen.getByTestId('print-selected-weeks-list')).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader', { name: 'Games' }).length).toBeGreaterThanOrEqual(2);
 
     rerender(
       <MatchDayPrintSheet schedule={homeAwaySchedule} matches={twoMatches} layout="both" />

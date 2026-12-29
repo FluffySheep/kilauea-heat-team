@@ -161,6 +161,9 @@ export function MatchDayPrintSheet({
                         {section.label}
                       </th>
                       <th className="font-bold uppercase tracking-wide text-[9px] text-right whitespace-nowrap">
+                        Games
+                      </th>
+                      <th className="font-bold uppercase tracking-wide text-[9px] text-right whitespace-nowrap">
                         Balls Left
                       </th>
                     </tr>
@@ -187,6 +190,9 @@ export function MatchDayPrintSheet({
                               </span>
                             )}
                           </span>
+                        </td>
+                        <td className="text-right font-semibold text-stone-700 tabular-nums whitespace-nowrap">
+                          {row.scheduledMatches}
                         </td>
                         <td
                           className={`text-right font-extrabold tabular-nums whitespace-nowrap ${getCountTextClass(
@@ -239,6 +245,12 @@ function SelectedWeeksGridTable({ data }: { data: MatchDayExportData }) {
               <th className="font-bold text-stone-700 border-r border-stone-200">
                 Name
               </th>
+              <th
+                title="Total allotted games for the season"
+                className="w-12 text-center font-bold text-stone-600 border-r-2 border-stone-300"
+              >
+                Games
+              </th>
               {data.matches.map(({ match }) => (
                 <th
                   key={match.colIndex}
@@ -255,7 +267,7 @@ function SelectedWeeksGridTable({ data }: { data: MatchDayExportData }) {
               ))}
             </tr>
             <tr className="border-b border-stone-100 bg-white">
-              <th colSpan={2} className="text-right font-semibold text-stone-400 border-r border-stone-200">
+              <th colSpan={3} className="text-right font-semibold text-stone-400 border-r-2 border-stone-300">
                 Time
               </th>
               {data.matches.map(({ match }) => (
@@ -276,7 +288,7 @@ function SelectedWeeksGridTable({ data }: { data: MatchDayExportData }) {
               ))}
             </tr>
             <tr className="border-b border-stone-100 bg-white">
-              <th colSpan={2} className="text-right font-semibold text-stone-400 border-r border-stone-200">
+              <th colSpan={3} className="text-right font-semibold text-stone-400 border-r-2 border-stone-300">
                 Vs Team
               </th>
               {data.matches.map(({ match }) => (
@@ -295,7 +307,7 @@ function SelectedWeeksGridTable({ data }: { data: MatchDayExportData }) {
               ))}
             </tr>
             <tr className="border-b border-stone-200 bg-[#e6f3f8]/70">
-              <th colSpan={2} className="text-right font-semibold text-sky-900 border-r border-stone-200">
+              <th colSpan={3} className="text-right font-semibold text-sky-900 border-r-2 border-stone-300">
                 Location
               </th>
               {data.matches.map(({ match }) => (
@@ -316,7 +328,7 @@ function SelectedWeeksGridTable({ data }: { data: MatchDayExportData }) {
             {sections.map((section) => (
               <Fragment key={section.label}>
                 <tr className={`border-y border-stone-200 ${section.headerClass}`}>
-                  <td colSpan={2} className="font-bold uppercase tracking-wide border-r border-stone-200">
+                  <td colSpan={3} className="font-bold uppercase tracking-wide border-r-2 border-stone-300">
                     {section.label}
                   </td>
                   {data.matches.map(({ match }) => {
@@ -341,6 +353,9 @@ function SelectedWeeksGridTable({ data }: { data: MatchDayExportData }) {
                     </td>
                     <td className="font-medium text-stone-900 border-r border-stone-200 whitespace-nowrap">
                       {player.name}
+                    </td>
+                    <td className="text-center font-bold text-stone-700 tabular-nums border-r-2 border-stone-300">
+                      {player.scheduledMatches}
                     </td>
                     {data.matches.map(({ match, ballPlan }) => {
                       const cell = player.cells[match.colIndex];
