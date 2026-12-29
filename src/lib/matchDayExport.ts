@@ -116,11 +116,14 @@ export interface MatchDaySingleMatchData {
   unavailablePlayers: MatchDayPlayerWithBalls[];
 }
 
+export type MatchDayLayout = 'grid' | 'list' | 'both';
+
 export interface MatchDayExportData extends MatchDaySingleMatchData {
   title: string;
   captainName: string;
   generatedDateLabel: string;
   maxCombinedRating: number;
+  players: PlayerRow[];
   matches: MatchDaySingleMatchData[];
   balls: MatchDayBallsSummary;
 }
@@ -171,11 +174,13 @@ export function getNextUpcomingMatch(schedule: ParsedSchedule): MatchColumn | nu
 
 export function buildMatchDayFilename(
   _schedule: ParsedSchedule,
-  matchOrMatches: MatchColumn | MatchColumn[]
+  matchOrMatches: MatchColumn | MatchColumn[],
+  layout?: MatchDayLayout
 ): string {
+  const layoutSuffix = layout ? `-${layout}` : '';
   const targetMatches = Array.isArray(matchOrMatches) ? matchOrMatches : [matchOrMatches];
   if (targetMatches.length === 0) {
-    return 'match-day.png';
+    return `match-day${layoutSuffix}.png`;
   }
   if (targetMatches.length === 1) {
     const match = targetMatches[0];
@@ -184,17 +189,17 @@ export function buildMatchDayFilename(
     if (!match.isBye && match.vsTeam.trim()) {
       const oppSlug = slugifySegment(match.vsTeam).slice(0, 28).replace(/-+$/g, '');
       if (oppSlug) {
-        return `match-day-${dateSlug}-vs-${oppSlug}.png`;
+        return `match-day-${dateSlug}-vs-${oppSlug}${layoutSuffix}.png`;
       }
     }
-    return `match-day-${dateSlug}.png`;
+    return `match-day-${dateSlug}${layoutSuffix}.png`;
   }
 
   const first = targetMatches[0];
   const last = targetMatches[targetMatches.length - 1];
   const firstSlug = slugifySegment(first.isoDate || first.dateLabel || 'start') || 'start';
   const lastSlug = slugifySegment(last.isoDate || last.dateLabel || 'end') || 'end';
-  return `match-day-${firstSlug}-to-${lastSlug}-${targetMatches.length}wks.png`;
+  return `match-day-${firstSlug}-to-${lastSlug}-${targetMatches.length}wks${layoutSuffix}.png`;
 }
 
 function buildFallbackBallPlan(match: MatchColumn): MatchBallPlan {
@@ -466,6 +471,7 @@ export function buildMatchDayExportData(
     captainName: schedule.captainName,
     generatedDateLabel: resolvedDateLabel,
     maxCombinedRating,
+    players: schedule.players,
     ...firstMatchData,
     matches: matchDataList,
     balls: {

@@ -21,6 +21,7 @@ function createMockCanvas2dContext() {
     closePath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
+    arc: vi.fn(),
     quadraticCurveTo: vi.fn(),
     fillRect: vi.fn(),
     fill: vi.fn(),
@@ -240,10 +241,10 @@ describe('matchDayExport', () => {
     expect(fillTextCalls.some((t) => t.includes('CAPTAIN RESERVE'))).toBe(false);
 
     const filename = await downloadMatchDayPng(schedule, jan3, 'Dec 27, 2026');
-    expect(filename).toBe('match-day-2027-01-03-vs-team-alpha.png');
+    expect(filename).toBe('match-day-2027-01-03-vs-team-alpha-list.png');
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(capturedDownload).toBe('match-day-2027-01-03-vs-team-alpha.png');
+    expect(capturedDownload).toBe('match-day-2027-01-03-vs-team-alpha-list.png');
   });
 
   it('renders multi-week Home & Away Canvas PNG with Away do-not-use-balls notice and taller height', () => {
@@ -284,5 +285,47 @@ describe('matchDayExport', () => {
     expect(calls2.some((t) => t === 'TEAM BALLS LEFT')).toBe(true);
     expect(calls2.some((t) => t.includes('RECENT BALL ACTIVITY'))).toBe(false);
     expect(calls2.some((t) => t.includes('CAPTAIN RESERVE'))).toBe(false);
+  });
+
+  it('includes layout suffix in buildMatchDayFilename and renders grid and both canvases', () => {
+    const schedule = parseSchedulePayload(
+      makeHomeAwaySchedulePayload(),
+      new Date('2026-12-27T20:00:00Z')
+    );
+    const twoMatches = [schedule.matches[0], schedule.matches[1]];
+
+    expect(buildMatchDayFilename(schedule, schedule.matches[0], 'grid')).toBe(
+      'match-day-2027-01-03-vs-team-alpha-grid.png'
+    );
+    expect(buildMatchDayFilename(schedule, twoMatches, 'both')).toBe(
+      'match-day-2027-01-03-to-2027-01-10-2wks-both.png'
+    );
+
+    const twoWeekData = buildMatchDayExportData(schedule, twoMatches, 'Dec 27, 2026');
+    const { ctx: gridCtx, fillTextCalls: gridCalls } = createMockCanvas2dContext();
+    const { ctx: bothCtx, fillTextCalls: bothCalls } = createMockCanvas2dContext();
+    const realCreateElement = document.createElement.bind(document);
+    let idx = 0;
+
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = realCreateElement(tagName);
+      if (tagName.toLowerCase() === 'canvas') {
+        const chosen = idx === 0 ? gridCtx : bothCtx;
+        idx += 1;
+        vi.spyOn(el as HTMLCanvasElement, 'getContext').mockReturnValue(chosen);
+      }
+      return el;
+    });
+
+    const gridCanvas = renderMatchDayCanvas(twoWeekData, 'grid');
+    const bothCanvas = renderMatchDayCanvas(twoWeekData, 'both');
+
+    expect(bothCanvas.height).toBeGreaterThan(gridCanvas.height);
+    expect(gridCalls).toContain('Rank');
+    expect(gridCalls).toContain('Name');
+    expect(gridCalls).toContain('TEAM BALLS LEFT');
+    expect(bothCalls).toContain('Rank');
+    expect(bothCalls.some((t) => t.includes('Team Alpha'))).toBe(true);
+    expect(bothCalls).toContain('TEAM BALLS LEFT');
   });
 });

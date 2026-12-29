@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  Columns2,
   Download,
   FileText,
   Grid3X3,
@@ -10,14 +11,15 @@ import {
   Printer,
 } from 'lucide-react';
 import type { MatchColumn } from '../types/schedule';
+import type { MatchDayLayout } from '../lib/matchDayExport';
 
 interface PrintMenuProps {
   upcomingMatches: MatchColumn[];
   selectedWeeks: number;
   onChangeWeeks: (weeks: number) => void;
+  selectedLayout: MatchDayLayout;
+  onChangeLayout: (layout: MatchDayLayout) => void;
   isExportingPng: boolean;
-  onPrintFull: () => void;
-  onPrintFullList: () => void;
   onPrintNextMatch: () => void;
   onDownloadNextMatchPng: () => void;
 }
@@ -47,13 +49,24 @@ function formatSelectionSubtitle(selectedMatches: MatchColumn[]): string {
   return `${first.dateLabel} – ${last.dateLabel} · ${selectedMatches.length} matches`;
 }
 
+function formatLayoutLabel(layout: MatchDayLayout): string {
+  switch (layout) {
+    case 'grid':
+      return 'grid';
+    case 'list':
+      return 'list';
+    case 'both':
+      return 'grid + list';
+  }
+}
+
 export function PrintMenu({
   upcomingMatches,
   selectedWeeks,
   onChangeWeeks,
+  selectedLayout,
+  onChangeLayout,
   isExportingPng,
-  onPrintFull,
-  onPrintFullList,
   onPrintNextMatch,
   onDownloadNextMatchPng,
 }: PrintMenuProps) {
@@ -100,6 +113,12 @@ export function PrintMenu({
       : 'Next Match & Balls';
 
   const presetValues = [1, 2, 4].filter((n) => n < maxWeeks);
+  const layoutLabel = formatLayoutLabel(selectedLayout);
+  const layoutOptions: { value: MatchDayLayout; label: string; Icon: typeof Grid3X3 }[] = [
+    { value: 'grid', label: 'Grid', Icon: Grid3X3 },
+    { value: 'list', label: 'List', Icon: List },
+    { value: 'both', label: 'Both', Icon: Columns2 },
+  ];
 
   const handleWeeksInputChange = (raw: string) => {
     const parsed = parseInt(raw, 10);
@@ -218,6 +237,37 @@ export function PrintMenu({
                 )}
               </div>
             )}
+
+            <div className="rounded-lg bg-stone-50 border border-stone-200/80 px-2 py-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-stone-600">
+                View
+              </span>
+              <div
+                role="group"
+                aria-label="Export layout"
+                className="inline-flex items-center rounded-md bg-stone-200/70 p-0.5"
+              >
+                {layoutOptions.map(({ value, label, Icon }) => {
+                  const active = selectedLayout === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onChangeLayout(value)}
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+                        active
+                          ? 'bg-white text-stone-900 shadow-2xs'
+                          : 'text-stone-600 hover:text-stone-900'
+                      }`}
+                    >
+                      <Icon className="h-3 w-3" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <button
@@ -243,8 +293,8 @@ export function PrintMenu({
               </span>
               <span className="block text-[11px] text-stone-500">
                 {effectiveWeeks > 1
-                  ? `${effectiveWeeks}-week lineup & balls left`
-                  : 'Lineup, who uses balls & balls left'}
+                  ? `${effectiveWeeks}-week ${layoutLabel} & balls left`
+                  : `1-week ${layoutLabel} & balls left`}
               </span>
             </span>
             <Download className="h-3.5 w-3.5 text-stone-400 shrink-0" />
@@ -269,60 +319,8 @@ export function PrintMenu({
               </span>
               <span className="block text-[11px] text-stone-500">
                 {effectiveWeeks > 1
-                  ? `Portrait ${effectiveWeeks}-week lineup & balls left`
-                  : 'Portrait lineup, who uses balls & balls left'}
-              </span>
-            </span>
-          </button>
-
-          <div className="my-1.5 border-t border-stone-100" role="separator" />
-
-          <div className="px-3 py-1">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
-              Full Season
-            </p>
-          </div>
-
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setIsOpen(false);
-              onPrintFull();
-            }}
-            className="w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-stone-50 cursor-pointer"
-          >
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-stone-100 text-stone-700 shrink-0">
-              <Grid3X3 className="h-3.5 w-3.5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-stone-900">
-                Full Schedule &amp; Checklist
-              </span>
-              <span className="block text-[11px] text-stone-500">
-                Grid matrix + checklist (1-page landscape)
-              </span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setIsOpen(false);
-              onPrintFullList();
-            }}
-            className="w-full px-3 py-2 text-left flex items-center gap-2.5 hover:bg-stone-50 cursor-pointer"
-          >
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-stone-100 text-stone-700 shrink-0">
-              <List className="h-3.5 w-3.5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-stone-900">
-                Full Schedule (List View)
-              </span>
-              <span className="block text-[11px] text-stone-500">
-                Match cards + assigned lineups
+                  ? `${effectiveWeeks}-week ${layoutLabel} & balls left`
+                  : `1-week ${layoutLabel} & balls left`}
               </span>
             </span>
           </button>

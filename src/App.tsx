@@ -18,7 +18,7 @@ import {
   getTeamBrandName,
 } from './lib/api';
 import { parseSchedulePayload } from './lib/sheetParser';
-import { getUpcomingMatches } from './lib/matchDayExport';
+import { getUpcomingMatches, type MatchDayLayout } from './lib/matchDayExport';
 import { downloadMatchDayPng } from './lib/matchDayPng';
 import type { ParsedSchedule } from './types/schedule';
 import { PasscodeGate } from './components/PasscodeGate';
@@ -61,8 +61,9 @@ export function App() {
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('schedule');
   const [viewMode, setViewMode] = useState<ScheduleViewMode>(getDefaultView);
-  const [printMode, setPrintMode] = useState<'full' | 'full-list' | 'next-match'>('full');
+  const [printMode, setPrintMode] = useState<'full' | 'next-match'>('full');
   const [printWeeks, setPrintWeeks] = useState<number>(1);
+  const [printLayout, setPrintLayout] = useState<MatchDayLayout>('grid');
   const [isExportingPng, setIsExportingPng] = useState<boolean>(false);
 
   const loadWithPasscode = useCallback(
@@ -180,16 +181,6 @@ export function App() {
       : 1;
   const selectedPrintMatches = upcomingMatches.slice(0, effectivePrintWeeks);
 
-  const handlePrintFull = () => {
-    flushSync(() => setPrintMode('full'));
-    window.print();
-  };
-
-  const handlePrintFullList = () => {
-    flushSync(() => setPrintMode('full-list'));
-    window.print();
-  };
-
   const handlePrintNextMatch = () => {
     if (selectedPrintMatches.length === 0) return;
     flushSync(() => setPrintMode('next-match'));
@@ -201,7 +192,7 @@ export function App() {
     setIsExportingPng(true);
     setRefreshError(null);
     try {
-      await downloadMatchDayPng(schedule, selectedPrintMatches, printedDate);
+      await downloadMatchDayPng(schedule, selectedPrintMatches, printedDate, printLayout);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Unable to export match-day PNG.';
@@ -211,9 +202,12 @@ export function App() {
     }
   };
 
+  const usePortraitForSelection =
+    printLayout === 'list' || selectedPrintMatches.length <= 3;
+
   return (
     <div className="min-h-screen bg-[#fafaf9] text-stone-900 print:min-h-0 print:bg-white">
-      {printMode === 'next-match' && (
+      {printMode === 'next-match' && usePortraitForSelection && (
         <style data-testid="print-portrait-page-style">
           {'@page { size: portrait; margin: 0.35in; }'}
         </style>
@@ -313,9 +307,9 @@ export function App() {
               upcomingMatches={upcomingMatches}
               selectedWeeks={effectivePrintWeeks}
               onChangeWeeks={setPrintWeeks}
+              selectedLayout={printLayout}
+              onChangeLayout={setPrintLayout}
               isExportingPng={isExportingPng}
-              onPrintFull={handlePrintFull}
-              onPrintFullList={handlePrintFullList}
               onPrintNextMatch={handlePrintNextMatch}
               onDownloadNextMatchPng={() => void handleDownloadNextMatchPng()}
             />
@@ -357,29 +351,20 @@ export function App() {
         <div
           data-testid="print-schedule-section"
           className={
-            printMode === 'full'
+            printMode === 'next-match'
               ? activeTab === 'schedule' && viewMode === 'grid'
-                ? 'block'
-                : 'hidden print:block'
-              : activeTab === 'schedule' && viewMode === 'grid'
                 ? 'block print:hidden'
                 : 'hidden'
+              : activeTab === 'schedule' && viewMode === 'grid'
+                ? 'block'
+                : 'hidden print:block'
           }
         >
           <ScheduleTable schedule={schedule} />
         </div>
 
-        {((activeTab === 'schedule' && viewMode === 'list') || printMode === 'full-list') && (
-          <div
-            data-testid="print-list-section"
-            className={
-              printMode === 'full-list'
-                ? activeTab === 'schedule' && viewMode === 'list'
-                  ? 'block'
-                  : 'hidden print:block'
-                : 'block print:hidden'
-            }
-          >
+        {activeTab === 'schedule' && viewMode === 'list' && (
+          <div className="print:hidden">
             <MatchList schedule={schedule} />
           </div>
         )}
@@ -409,7 +394,11 @@ export function App() {
 
         {printMode === 'next-match' && selectedPrintMatches.length > 0 && (
           <div data-testid="print-match-day-section" className="hidden print:block">
-            <MatchDayPrintSheet schedule={schedule} matches={selectedPrintMatches} />
+            <MatchDayPrintSheet
+              schedule={schedule}
+              matches={selectedPrintMatches}
+              layout={printLayout}
+            />
           </div>
         )}
       </main>

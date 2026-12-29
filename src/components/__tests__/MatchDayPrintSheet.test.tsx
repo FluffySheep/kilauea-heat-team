@@ -145,12 +145,15 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(screen.getByText(/3-Jan · vs Team Alpha \(Home\)/i)).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /download png/i })).toBeEnabled();
     expect(screen.getByRole('menuitem', { name: /print \/ save pdf/i })).toBeEnabled();
-    expect(screen.getByRole('menuitem', { name: /full schedule & checklist/i })).toBeEnabled();
+    expect(screen.queryByText(/full season/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /full schedule/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('menuitem', { name: /print \/ save pdf/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('print-portrait-page-style')).toBeInTheDocument();
     expect(screen.getByTestId('print-match-day-section')).toHaveClass('hidden', 'print:block');
+    expect(screen.getByTestId('print-selected-weeks-grid')).toBeInTheDocument();
+    expect(screen.queryByTestId('print-selected-weeks-list')).not.toBeInTheDocument();
     expect(screen.getByTestId('print-schedule-section')).toHaveClass('block', 'print:hidden');
     expect(screen.getByTestId('print-waivers-section')).toHaveClass('hidden');
 
@@ -170,6 +173,7 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     const passedMatches = downloadSpy.mock.calls[0][1] as Array<{ dateLabel: string }>;
     expect(passedMatches).toHaveLength(1);
     expect(passedMatches[0].dateLabel).toBe('3-Jan');
+    expect(downloadSpy.mock.calls[0][3]).toBe('grid');
   });
 
   it('configures number of weeks in PrintMenu via stepper, presets, and input without closing menu', async () => {
@@ -214,12 +218,18 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
 
     await user.click(within(menu).getByRole('button', { name: '2 wks' }));
     expect(weeksInput).toHaveValue(2);
-    expect(within(menu).getByText('2-week lineup & balls left')).toBeInTheDocument();
-    expect(within(menu).getByText('Portrait 2-week lineup & balls left')).toBeInTheDocument();
+    expect(within(menu).getAllByText('2-week grid & balls left')).toHaveLength(2);
+
+    // Switch layout to Both without closing the menu
+    await user.click(within(menu).getByRole('button', { name: /^both$/i }));
+    expect(menu).toBeInTheDocument();
+    expect(within(menu).getAllByText('2-week grid + list & balls left')).toHaveLength(2);
 
     await user.click(within(menu).getByRole('menuitem', { name: /print \/ save pdf/i }));
     expect(printSpy).toHaveBeenCalledTimes(1);
     const matchDaySection = screen.getByTestId('print-match-day-section');
+    expect(within(matchDaySection).getByTestId('print-selected-weeks-grid')).toBeInTheDocument();
+    expect(within(matchDaySection).getByTestId('print-selected-weeks-list')).toBeInTheDocument();
     expect(matchDaySection).toHaveTextContent('vs Team Alpha');
     expect(matchDaySection).toHaveTextContent('vs Team Beta');
 
@@ -232,6 +242,7 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(downloadSpy).toHaveBeenCalledTimes(1);
     const passedMatches = downloadSpy.mock.calls[0][1] as Array<{ dateLabel: string }>;
     expect(passedMatches.map((m) => m.dateLabel)).toEqual(['3-Jan', '10-Jan']);
+    expect(downloadSpy.mock.calls[0][3]).toBe('both');
   });
 
   it('disables Next Match PNG and PDF options when all matches are in the past', async () => {
@@ -260,41 +271,30 @@ describe('MatchDayPrintSheet & PrintMenu', () => {
     expect(screen.getByText('No upcoming match scheduled')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /download png/i })).toBeDisabled();
     expect(screen.getByRole('menuitem', { name: /print \/ save pdf/i })).toBeDisabled();
-    expect(screen.getByRole('menuitem', { name: /full schedule & checklist/i })).toBeEnabled();
-    expect(screen.getByRole('menuitem', { name: /full schedule \(list view\)/i })).toBeEnabled();
+    expect(screen.queryByText(/full season/i)).not.toBeInTheDocument();
   });
 
-  it('supports printing Full Season in either Grid or List view regardless of active view mode', async () => {
-    const user = userEvent.setup();
-    vi.spyOn(api, 'getAppsScriptUrl').mockReturnValue('https://script.google.com/macros/s/test/exec');
-    vi.spyOn(api, 'fetchScheduleFromSheet').mockResolvedValue(TEST_SCHEDULE_PAYLOAD);
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+  it('renders MatchDayPrintSheet cleanly for grid, list, and both layouts', () => {
+    const twoMatches = [homeAwaySchedule.matches[0], homeAwaySchedule.matches[1]];
 
-    render(<App />);
-    await user.type(screen.getByLabelText(/team passcode/i), 'secret');
-    await user.click(screen.getByRole('button', { name: /view team schedule/i }));
+    const { rerender } = render(
+      <MatchDayPrintSheet schedule={homeAwaySchedule} matches={twoMatches} layout="grid" />
+    );
+    expect(screen.getByTestId('print-selected-weeks-grid')).toBeInTheDocument();
+    expect(screen.queryByTestId('print-selected-weeks-list')).not.toBeInTheDocument();
+    expect(screen.getByText('Team Balls Left')).toBeInTheDocument();
 
-    await screen.findByTestId('print-schedule-section');
+    rerender(
+      <MatchDayPrintSheet schedule={homeAwaySchedule} matches={twoMatches} layout="list" />
+    );
+    expect(screen.queryByTestId('print-selected-weeks-grid')).not.toBeInTheDocument();
+    expect(screen.getByTestId('print-selected-weeks-list')).toBeInTheDocument();
 
-    // From Grid view, print List view
-    await user.click(screen.getByRole('button', { name: /print/i }));
-    await user.click(screen.getByRole('menuitem', { name: /full schedule \(list view\)/i }));
-    expect(printSpy).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('print-list-section')).toHaveClass('hidden', 'print:block');
-    expect(screen.getByTestId('print-schedule-section')).toHaveClass('block', 'print:hidden');
-    expect(screen.getByTestId('print-waivers-section')).toHaveClass('hidden', 'print:block');
-
-    act(() => {
-      window.dispatchEvent(new Event('afterprint'));
-    });
-
-    // Switch to List tab, then print Grid view
-    await user.click(screen.getByRole('button', { name: /^list$/i }));
-    await user.click(screen.getByRole('button', { name: /print/i }));
-    await user.click(screen.getByRole('menuitem', { name: /full schedule & checklist/i }));
-    expect(printSpy).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId('print-schedule-section')).toHaveClass('hidden', 'print:block');
-    expect(screen.getByTestId('print-list-section')).toHaveClass('block', 'print:hidden');
-    expect(screen.getByTestId('print-waivers-section')).toHaveClass('hidden', 'print:block');
+    rerender(
+      <MatchDayPrintSheet schedule={homeAwaySchedule} matches={twoMatches} layout="both" />
+    );
+    expect(screen.getByTestId('print-selected-weeks-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('print-selected-weeks-list')).toBeInTheDocument();
+    expect(screen.getByText('Team Balls Left')).toBeInTheDocument();
   });
 });
