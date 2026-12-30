@@ -159,7 +159,7 @@ describe('matchDayExport', () => {
 
     const feb7Data = buildMatchDayExportData(schedule, schedule.matches[0], 'Dec 27, 2026');
     expect(feb7Data.lines[0].isTentative).toBe(true);
-    expect(feb7Data.lines[0].displayLabel).toBe('Line 1?');
+    expect(feb7Data.lines[0].displayLabel).toBe('Line 1');
     expect(feb7Data.unbucketedAssigned).toHaveLength(1);
     expect(feb7Data.unbucketedAssigned[0].player.name).toBe('Alex Rivera');
     expect(feb7Data.balls.hasBallsSheet).toBe(false);

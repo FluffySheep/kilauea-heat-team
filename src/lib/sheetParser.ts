@@ -244,6 +244,9 @@ export function classifyAvailabilityCell(
   }
 
   const isTentativeLineup = status === 'assigned' && /\?$/.test(label);
+  if (isTentativeLineup) {
+    label = label.replace(/\s*\?+$/, '').trim() || 'Playing';
+  }
 
   return {
     rawValue: trimmed,
@@ -958,7 +961,11 @@ export function parseSchedulePayload(
     let half: SeasonHalf = 'other';
     if (!isBye && Boolean(vsTeam) && !/playoff/i.test(vsTeam)) {
       regularMatchCount += 1;
-      half = regularMatchCount <= 4 ? 'first' : regularMatchCount <= 8 ? 'second' : 'other';
+      if (isoDate !== null && seasonYear === 2027) {
+        half = isoDate < '2027-02-06' ? 'first' : regularMatchCount <= 8 ? 'second' : 'other';
+      } else {
+        half = regularMatchCount <= 4 ? 'first' : regularMatchCount <= 8 ? 'second' : 'other';
+      }
     }
 
     matches.push({

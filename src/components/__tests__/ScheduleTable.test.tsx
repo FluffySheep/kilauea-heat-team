@@ -306,8 +306,10 @@ describe('Simplified schedule & waivers views', () => {
     const feb7Header = screen.getByText('7-Feb').closest('th');
     expect(jan3Header).not.toHaveClass('bg-gray-200');
     expect(feb7Header).toHaveClass('bg-gray-200');
-    expect(screen.getByText('L?')).toBeInTheDocument();
-    const tentativePills = screen.getAllByText('Line 1?');
+    expect(screen.getByText('Line')).toBeInTheDocument();
+    const tentativePills = screen.getAllByTitle('Tentative lineup');
+    expect(tentativePills.length).toBeGreaterThanOrEqual(2);
+    expect(tentativePills[0]).toHaveTextContent('Line 1');
     expect(tentativePills[0]).toHaveClass('border-dashed');
     expect(tentativePills[0].closest('td')).toHaveClass('bg-gray-200/80');
     const jan3Line1Cell = screen.getAllByText('Line 1')[0].closest('td');
@@ -326,7 +328,7 @@ describe('Simplified schedule & waivers views', () => {
     expect(screen.queryByText(/28-Mar/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Playoffs - Semis/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Playoffs - Finals/)).not.toBeInTheDocument();
-    expect(screen.getByText('L?')).toBeInTheDocument();
+    expect(screen.getByText('Line')).toBeInTheDocument();
     const feb7Card = screen.getByText(/7-Feb/).closest('article');
     expect(feb7Card).toHaveClass('bg-gray-100/90');
     // Open the 7-Feb tentative match card to inspect compact roster counts and tentative border
@@ -374,7 +376,8 @@ describe('Simplified schedule & waivers views', () => {
     const unavailableBadges = screen.getAllByTitle('Not available');
     expect(unavailableBadges).toHaveLength(1);
     expect(unavailableBadges[0]).toHaveTextContent('X');
-    expect(screen.getAllByText('Line 1?')).toHaveLength(2);
+    expect(screen.getAllByText('Line 1')).toHaveLength(2);
+    expect(screen.getAllByTitle('Tentative lineup')).toHaveLength(2);
     unmount();
 
     const listRender = render(<MatchList schedule={parsed} />);
@@ -393,7 +396,8 @@ describe('Simplified schedule & waivers views', () => {
       expect(badge).toHaveTextContent('?');
     }
     expect(screen.getAllByText('X')).toHaveLength(1);
-    expect(screen.getAllByText('Line 1?').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Line 1').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByTitle('Tentative lineup').length).toBeGreaterThanOrEqual(2);
   });
 
   it('shows Home ball providers and Away do-not-use-balls guidance in ScheduleTable and MatchList', async () => {
@@ -564,7 +568,8 @@ describe('Simplified schedule & waivers views', () => {
     const parsed = parseSchedulePayload(withWarning, new Date('2026-12-19T20:00:00Z'));
 
     const { unmount } = render(<ScheduleTable schedule={parsed} />);
-    expect(screen.getAllByText('Line 3?')).toHaveLength(2);
+    expect(screen.getAllByText('Line 3')).toHaveLength(2);
+    expect(screen.getAllByTitle('Tentative lineup')).toHaveLength(2);
     expect(screen.getAllByTitle('Unsure / backup ready')).toHaveLength(1);
     expect(screen.getByText('= Unsure / backup ready')).toBeInTheDocument();
     unmount();

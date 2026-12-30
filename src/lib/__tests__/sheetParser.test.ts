@@ -114,7 +114,7 @@ describe('classifyAvailabilityCell', () => {
       expect(classifyAvailabilityCell(raw, '#ffffff')).toMatchObject({
         rawValue: raw,
         status: 'assigned',
-        label: raw,
+        label: raw.replace(/\?$/, ''),
         isTentativeLineup: true,
         isConfirmed: false,
       });
@@ -156,7 +156,7 @@ describe('classifyAvailabilityCell', () => {
     expect(classifyAvailabilityCell('Line 3? ⚠️', '#ffffff')).toMatchObject({
       rawValue: 'Line 3? ⚠️',
       status: 'assigned',
-      label: 'Line 3?',
+      label: 'Line 3',
       isTentativeLineup: true,
       isConfirmed: false,
       hasWarning: true,
@@ -576,6 +576,45 @@ describe('parseSchedulePayload', () => {
       firstHalfMatches: 0,
       secondHalfMatches: 0,
       scheduledMatches: 0,
+    });
+  });
+
+  it('splits 2027 regular-season matches at Lunar New Year (Feb 6) when 10-Jan moves to 7-Mar', () => {
+    const rescheduled = {
+      updatedAt: '2026-12-29T18:00:00Z',
+      timeZone: 'Pacific/Honolulu',
+      sheetName: 'Schedule',
+      rows: [
+        ['Kilauea Heat 7.0 Mixed 18+ 2027'],
+        ['Captain', 'Brian', 'Date', '3-Jan', '10-Jan', '17-Jan', '24-Jan', '31-Jan', '7-Feb', '14-Feb', '21-Feb', '28-Feb', '7-Mar'],
+        ['', '', 'Time', '9:30 AM', '', '8:00 AM', '9:30 AM', '', '9:30 AM', '1:30 PM', '12:30 PM', '9:30 AM', '8:00 AM'],
+        ['', '', 'Vs Team', 'Opp 1', 'BYE', 'Opp 2', 'Opp 3', 'BYE', 'Opp 4', 'Opp 5', 'Opp 6', 'Opp 7', 'Opp 8'],
+        ['', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['Rank', 'Name', '1H / 2H (Tot)', 'Park', 'Moved to Sun 3/7', 'Park', 'Park', '', 'Park', 'Park', 'Park', 'Park', 'Park'],
+        ['3.0', 'Anthony Chow', '1 / 3 (4)', '', '', '', 'Line 3', '', 'Line 1?', '', '?', 'Line 3?', 'Line 3?'],
+      ],
+      backgrounds: Array.from({ length: 7 }, () => Array(13).fill('#ffffff')),
+    };
+
+    const parsed = parseSchedulePayload(rescheduled, new Date('2026-12-29T20:00:00Z'));
+    expect(parsed.matches.map((m) => m.half)).toEqual([
+      'first',  // 3-Jan
+      'other',  // 10-Jan BYE
+      'first',  // 17-Jan
+      'first',  // 24-Jan
+      'other',  // 31-Jan BYE
+      'second', // 7-Feb
+      'second', // 14-Feb
+      'second', // 21-Feb
+      'second', // 28-Feb
+      'second', // 7-Mar
+    ]);
+
+    const anthony = parsed.players.find((p) => p.name === 'Anthony Chow')!;
+    expect(anthony).toMatchObject({
+      firstHalfMatches: 1,
+      secondHalfMatches: 3,
+      scheduledMatches: 4,
     });
   });
 

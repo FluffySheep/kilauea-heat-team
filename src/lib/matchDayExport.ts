@@ -283,7 +283,7 @@ function buildSingleMatchData(
       lineLabel: line.lineLabel,
       lineNumber: getAssignedLineNumber(line.lineLabel),
       isTentative,
-      displayLabel: isTentative ? `${line.lineLabel}?` : line.lineLabel,
+      displayLabel: line.lineLabel,
       women,
       men,
       combinedRating: line.combinedRating,

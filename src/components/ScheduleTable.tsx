@@ -622,7 +622,7 @@ export function ScheduleTable({ schedule, matches: propMatches }: ScheduleTableP
             )}
             {/^line\s*#\?\s*=/i.test(item.text.trim()) && (
               <span className="inline-block rounded bg-emerald-100 border border-dashed border-emerald-500 text-emerald-900 px-1 py-0.2 text-[10px] font-bold leading-tight">
-                L?
+                Line
               </span>
             )}
             {/^line\s*#\s*[✓✔✅]\s*=/i.test(item.text.trim()) && (
